@@ -1,0 +1,60 @@
+@startuml uc-01
+' 用例图：医院挂号平台（限缩版）
+' 说明：!pragma layout smetana 让 PlantUML 用内置布局，不依赖 Graphviz
+!pragma layout smetana
+
+left to right direction
+skinparam packageStyle rectangle
+skinparam dpi 150
+
+actor "患者(未实名)" as P1
+actor "患者(已实名)" as P2
+actor 管理员 as A
+actor "系统任务" as S
+
+rectangle "医院挂号平台" {
+  usecase "UC01 登录/登出" as UC01
+  usecase "UC02 实名认证" as UC02
+  usecase "UC03 浏览科室/医生" as UC03
+  usecase "UC04 查询号源列表" as UC04
+  usecase "UC05 查看实时余量" as UC05
+  usecase "UC06 获取抢号凭证" as UC06
+  usecase "UC07 抢号下单" as UC07
+  usecase "UC08 支付" as UC08
+  usecase "UC09 查看挂号单" as UC09
+  usecase "UC10 取消/退号" as UC10
+  usecase "UC11 加入/取消候补" as UC11
+  usecase "UC12 放号" as UC12
+  usecase "UC13 停诊" as UC13
+  usecase "UC14 黑名单" as UC14
+  usecase "UC15 库存对账" as UC15
+  usecase "UC16 超时自动取消" as UC16
+}
+
+P1 --> UC01
+P1 --> UC03
+P1 --> UC04
+
+P2 --> UC02
+P2 --> UC05
+P2 --> UC06
+P2 --> UC07
+P2 --> UC08
+P2 --> UC09
+P2 --> UC10
+P2 --> UC11
+
+A --> UC12
+A --> UC13
+A --> UC14
+A --> UC15
+
+S --> UC15
+S --> UC16
+
+UC07 ..> UC06 : <<include>>
+UC08 ..> UC07 : <<include>>
+UC10 ..> UC11 : <<extend>> 通知捡漏
+UC16 ..> UC10 : 回补库存
+
+@enduml
