@@ -4,6 +4,10 @@ target/
 !**/src/test/**/target/
 .kotlin
 
+# 本地 Maven 仓库（CI/容器外构建时用 -Dmaven.repo.local 指向它）
+.m2/
+logs/
+
 ### IntelliJ IDEA ###
 .idea/modules.xml
 .idea/jarRepositories.xml
