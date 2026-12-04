@@ -21,6 +21,7 @@
 <!--        <knife4j.version>4.5.0</knife4j.version>-->
         <!-- Knife4j 4.5.0 自带 springdoc 2.2.0，与 Boot 3.2 冲突，统一锁 2.3.0 -->
         <springdoc.version>2.3.0</springdoc.version>
+        <jjwt.version>0.12.6</jjwt.version>
     </properties>
 
     <modules>
