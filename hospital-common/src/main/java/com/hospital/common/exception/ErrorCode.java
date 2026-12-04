@@ -23,7 +23,9 @@ public enum ErrorCode {
     TICKET_INVALID(40906, "抢号凭证无效或已过期", HttpStatus.CONFLICT),
 
     RATE_LIMITED(42900, "请求过于频繁，请稍后重试", HttpStatus.TOO_MANY_REQUESTS),
-    SYSTEM_ERROR(50000, "系统异常", HttpStatus.INTERNAL_SERVER_ERROR);
+    SYSTEM_ERROR(50000, "系统异常", HttpStatus.INTERNAL_SERVER_ERROR),
+
+    ID_CARD_CONFLICT(40907, "该身份证已绑定其他账号", HttpStatus.CONFLICT);
 
     private final int code;
     private final String message;
