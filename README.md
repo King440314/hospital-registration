@@ -1,3 +1,159 @@
 # hospital-registration
-互联网医院预约挂号平台。核心：号源高并发抢号零超卖 + 挂号单状态最终一致。
-技术栈：JDK 17 / Spring Boot 3.2 / MySQL 8 / Redis 7 / RocketMQ 5 / MyBatis-Plus
+
+> 互联网医院预约挂号平台（限缩版）。
+> 核心目标：**号源高并发抢号不超卖** + **挂号单状态最终一致**。
+
+## 技术栈
+
+| 层 | 选型 |
+|---|---|
+| 语言 / 框架 | JDK 17 / Spring Boot 3.2.12 |
+| 数据库 | MySQL 8.0（InnoDB / utf8mb4） |
+| 缓存 | Redis 7（Lua 原子预扣，后续实现） |
+| 消息 | RocketMQ 5.3.1（延迟消息，后续实现） |
+| ORM | MyBatis-Plus 3.5.7 |
+| 鉴权 | JWT（jjwt 0.12.6）+ 拦截器 + Redis 黑名单 |
+| 接口文档 | springdoc 2.3.0（`/v3/api-docs`）+ Apifox |
+| 部署 | Docker Compose |
+
+> 原计划的 Knife4j 已移除：文档由 springdoc 直接输出 OpenAPI，Apifox 导入后做调试与自动化测试，少一层 UI 依赖和版本冲突。
+
+## 模块结构
+
+```
+hospital-parent
+├── hospital-common    统一响应、异常处理、TraceId、JWT、脱敏、枚举
+├── hospital-domain    领域模型与状态机（零框架依赖）
+├── hospital-api       患者端接口：认证 / 用户 / 科室 / 医生 / 号源
+├── hospital-admin     管理端接口（后续实现）
+└── hospital-launch    启动模块、数据源、MyBatis-Plus、OpenAPI 配置
+```
+
+## 已实现
+
+| 模块 | 能力 |
+|---|---|
+| 认证 | 登录（JWT 签发）、登出（jti 写 Redis 黑名单） |
+| 用户 | 个人信息（手机号/姓名/身份证脱敏）、实名认证（18 位校验位 + 唯一索引） |
+| 科室 | 科室列表 |
+| 医生 | 科室下医生、医生排班（日期区间 ≤14 天） |
+| 号源 | 分页查询（科室/医生/日期/号别/仅看有号）、详情 |
+| 基础设施 | 统一响应、全局异常、TraceId、错误码、参数校验、分页 |
+
+## 接口速览
+
+| 方法 | 路径 | 鉴权 | 说明 |
+|---|---|---|---|
+| POST | `/api/v1/auth/login` | 否 | 登录 |
+| POST | `/api/v1/auth/logout` | 是 | 登出 |
+| GET | `/api/v1/users/me` | 是 | 当前用户信息 |
+| PUT | `/api/v1/users/me/realname` | 是 | 实名认证 |
+| GET | `/api/v1/departments` | 否 | 科室列表 |
+| GET | `/api/v1/departments/{id}/doctors` | 否 | 科室下医生 |
+| GET | `/api/v1/doctors/{id}/schedules` | 否 | 医生排班 |
+| GET | `/api/v1/schedules` | 否 | 号源分页 |
+| GET | `/api/v1/schedules/{id}` | 否 | 号源详情 |
+| GET | `/api/v1/ping` | 否 | 连通性探针 |
+
+完整定义启动后访问：
+
+- OpenAPI JSON：<http://localhost:8080/v3/api-docs>
+- Swagger UI：<http://localhost:8080/swagger-ui.html>
+
+## 快速启动
+
+### 1. 环境要求
+
+- JDK 17
+- Maven 3.9+
+- Docker Desktop（Redis / RocketMQ）
+- MySQL 8 本机实例（默认 3306）
+
+### 2. 启动中间件
+
+```bash
+docker compose up -d redis rocketmq-namesrv rocketmq-broker
+```
+
+RocketMQ 目前只部署、尚未接入业务，12/09 做延迟消息时使用。
+
+### 3. 初始化数据库
+
+```bash
+mysql -u root -p --default-character-set=utf8mb4 < db/schema.sql
+mysql -u root -p --default-character-set=utf8mb4 < db/seed.sql
+mysql -u root -p --default-character-set=utf8mb4 < db/seed_catalog.sql
+```
+
+`seed.sql` 建测试账号，`seed_catalog.sql` 造 5 科室 / 20 医生 / 30 天排班，均可重复执行。
+
+### 4. 启动应用
+
+IDEA 里运行 `com.hospital.HospitalApplication`，或：
+
+```bash
+mvn -pl hospital-launch -am spring-boot:run
+```
+
+数据库密码通过 `application.yml` 的 `${DB_PASSWORD:...}` 读取，可用环境变量覆盖。
+
+### 5. 验证
+
+```bash
+curl http://localhost:8080/api/v1/ping
+curl http://localhost:8080/api/v1/departments
+```
+
+## 测试账号
+
+| 手机号 | 密码（客户端传 MD5） | 角色 |
+|---|---|---|
+| 13800138000 | `e10adc3949ba59abbe56e057f20f883e`（即 123456） | PATIENT |
+| 13900139000 | 同上 | ADMIN |
+
+> 密码为 demo 约定：客户端传 MD5，服务端只比对。生产应改为 HTTPS 明文 + BCrypt 存储。
+
+## 目录结构
+
+```
+.
+├── db/                 建表与造数脚本
+├── docs/               需求、用例、库表、复盘、规划
+├── hospital-common/    公共基础
+├── hospital-domain/    领域模型
+├── hospital-api/       患者端接口
+├── hospital-admin/     管理端接口（待实现）
+├── hospital-launch/    启动与配置
+└── docker-compose.yml  Redis / RocketMQ
+```
+
+## 文档
+
+- [需求边界](docs/01-需求边界.md)
+- [用例与主流程](docs/02-用例.md)
+- [数据库设计](docs/03-数据库设计.md)
+- [接口文档](docs/plan/医院挂号平台-接口文档.md)
+- [每日任务规划](docs/plan/医院挂号平台-每日任务规划.md)
+
+## Roadmap
+
+| 日期 | 内容 |
+|---|---|
+| 12/07 | Redis Key 设计、Lua 预扣/回补、库存预热 |
+| 12/08 | `POST /registrations/prepare` 抢号凭证 |
+| 12/09 | `POST /registrations` 下单 + MQ 延迟消息 |
+| 12/10 | 幂等 + 100 并发零超卖单测 |
+| 12/11 | 超时自动取消、库存回补 |
+| 12/12 | 模拟支付 + 就诊序号分配 |
+| 12/13 | 全链路压测（Gate：100 并发抢 30 号） |
+| 12/14–12/20 | 退号、候补、限购、限流、监控、对账 |
+| 12/21–12/27 | 压测优化、部署、前端 3 页面、演示 |
+| 12/28–12/31 | README 定稿、集成测试、tag v1.0 |
+
+## 设计要点（持续补充）
+
+- **防超卖**：Redis Lua 原子预扣，不用分布式锁；DB 唯一索引兜底。
+- **幂等**：下单 `idempotentKey` + 唯一索引；支付/取消靠状态机。
+- **一致**：Redis 是快照，`doctor_schedule.available_slots` 是对账基准。
+- **鉴权**：JWT 无状态；登出用 Redis 黑名单（TTL = token 剩余有效期）。
+- **可观测**：TraceId 贯穿请求、日志、响应。
