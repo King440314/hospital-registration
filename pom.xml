@@ -21,6 +21,7 @@
 <!--        <knife4j.version>4.5.0</knife4j.version>-->
         <!-- Knife4j 4.5.0 自带 springdoc 2.2.0，与 Boot 3.2 冲突，统一锁 2.3.0 -->
         <springdoc.version>2.3.0</springdoc.version>
+        <swagger.version>2.2.19</swagger.version>
         <jjwt.version>0.12.6</jjwt.version>
     </properties>
 
@@ -67,6 +68,11 @@
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-common</artifactId>
                 <version>${springdoc.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.swagger.core.v3</groupId>
+                <artifactId>swagger-annotations-jakarta</artifactId>
+                <version>${swagger.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
