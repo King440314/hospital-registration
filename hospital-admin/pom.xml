@@ -19,5 +19,18 @@
             <artifactId>hospital-common</artifactId>
             <version>1.0.0-SNAPSHOT</version>
         </dependency>
+
+        <!-- 放号要直接操作 doctor_schedule；用注解 SQL，不建实体也不建 XML，
+             避免把 hospital-api 的 DoctorSchedule 反向依赖进来 -->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+        </dependency>
+
+        <!-- @Tag / @Operation / @Parameter -->
+        <dependency>
+            <groupId>io.swagger.core.v3</groupId>
+            <artifactId>swagger-annotations-jakarta</artifactId>
+        </dependency>
     </dependencies>
 </project>

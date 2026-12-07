@@ -4,11 +4,13 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hospital.api.catalog.dto.ScheduleQuery;
 import com.hospital.api.catalog.dto.ScheduleVO;
+import com.hospital.api.catalog.dto.StockVO;
 import com.hospital.api.catalog.mapper.DoctorMapper;
 import com.hospital.api.catalog.mapper.DoctorScheduleMapper;
 import com.hospital.common.api.PageResult;
 import com.hospital.common.exception.BizException;
 import com.hospital.common.exception.ErrorCode;
+import com.hospital.common.stock.SlotStockRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -22,10 +24,13 @@ public class ScheduleService {
 
     private final DoctorScheduleMapper scheduleMapper;
     private final DoctorMapper doctorMapper;
+    private final SlotStockRepository stockRepository;
 
-    public ScheduleService(DoctorScheduleMapper scheduleMapper, DoctorMapper doctorMapper) {
+    public ScheduleService(DoctorScheduleMapper scheduleMapper, DoctorMapper doctorMapper,
+                           SlotStockRepository stockRepository) {
         this.scheduleMapper = scheduleMapper;
         this.doctorMapper = doctorMapper;
+        this.stockRepository = stockRepository;
     }
 
     public List<ScheduleVO> listByDoctor(Long doctorId, LocalDate startDate, LocalDate endDate) {
@@ -69,5 +74,28 @@ public class ScheduleService {
             throw BizException.of(ErrorCode.NOT_FOUND, "号源不存在");
         }
         return schedule;
+    }
+
+    /**
+     * 查余量：DB 余量 + Redis 快照 + 两者差值。
+     * <p>
+     * Redis 未预热时 {@code preheated=false}、{@code redisAvailable=null}、{@code diff=null}，
+     * 不返回 0——0 的语义是"售罄"，混用会让排查方向跑偏。
+     */
+    public StockVO stock(Long id) {
+        ScheduleVO schedule = detail(id);
+        Integer redisAvailable = stockRepository.remaining(id);
+        Integer dbAvailable = schedule.getAvailableSlots();
+
+        StockVO vo = new StockVO();
+        vo.setScheduleId(id);
+        vo.setWorkDate(schedule.getWorkDate());
+        vo.setStatus(schedule.getStatus());
+        vo.setTotalSlots(schedule.getTotalSlots());
+        vo.setDbAvailable(dbAvailable);
+        vo.setRedisAvailable(redisAvailable);
+        vo.setPreheated(redisAvailable != null);
+        vo.setDiff(redisAvailable == null || dbAvailable == null ? null : dbAvailable - redisAvailable);
+        return vo;
     }
 }

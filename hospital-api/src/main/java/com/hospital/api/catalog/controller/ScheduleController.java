@@ -2,6 +2,7 @@ package com.hospital.api.catalog.controller;
 
 import com.hospital.api.catalog.dto.ScheduleQuery;
 import com.hospital.api.catalog.dto.ScheduleVO;
+import com.hospital.api.catalog.dto.StockVO;
 import com.hospital.api.catalog.service.ScheduleService;
 import com.hospital.common.api.PageResult;
 import com.hospital.common.api.Result;
@@ -37,5 +38,13 @@ public class ScheduleController {
     public Result<ScheduleVO> detail(
             @Parameter(description = "号源 ID") @PathVariable("id") Long id) {
         return Result.ok(scheduleService.detail(id));
+    }
+
+    @Operation(summary = "号源余量",
+            description = "同时返回 DB 余量与 Redis 快照，diff 为对账雏形；preheated=false 表示该号源还未预热")
+    @GetMapping("/{id}/stock")
+    public Result<StockVO> stock(
+            @Parameter(description = "号源 ID") @PathVariable("id") Long id) {
+        return Result.ok(scheduleService.stock(id));
     }
 }
