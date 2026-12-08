@@ -9,7 +9,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * 所以 common 里的 @RestControllerAdvice、@Component 都能被扫到。
  */
 @MapperScan({"com.hospital.api.user.mapper", "com.hospital.api.catalog.mapper",
-        "com.hospital.admin.schedule.mapper"})
+        "com.hospital.api.registration.mapper", "com.hospital.admin.schedule.mapper"})
 @SpringBootApplication
 public class HospitalApplication {
 

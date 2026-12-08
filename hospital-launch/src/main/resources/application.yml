@@ -55,3 +55,10 @@ jwt:
   # 至少 32 字节，生产用环境变量覆盖
   secret: ${JWT_SECRET:hospital-registration-demo-secret-key-2026}
   expire-seconds: 7200
+
+# 限购规则（prepare 校验用）；12/16 做完整规则时可继续在这里调
+hospital:
+  limit:
+    daily: 3              # 同一用户同一天最多有效单数
+    same-doctor: 1        # 同一用户同一天同一医生最多 1 单
+    same-department: 1    # 同一用户同一天同一科室最多 1 单
