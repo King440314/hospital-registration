@@ -138,3 +138,19 @@ CREATE TABLE IF NOT EXISTS registration (
   KEY idx_schedule_status (schedule_id, status),
   KEY idx_work_date (work_date)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '挂号单';
+
+-- ------------------------------------------------------------
+-- 7. 黑名单（12/08 新增）
+--    同名用户可以有多条历史记录（拉黑 → 解除 → 再拉黑），
+--    所以不加唯一索引，判定条件统一为 status=1 AND expire_time > NOW()
+-- ------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS blacklist (
+    id BIGINT NOT NULL AUTO_INCREMENT, user_id BIGINT NOT NULL,
+    reason VARCHAR(64) NOT NULL, expire_time DATETIME NOT NULL,
+    operator_id BIGINT DEFAULT NULL, status TINYINT NOT NULL DEFAULT 1,
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), KEY idx_user_expire (user_id, expire_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户黑名单';
+
+

@@ -45,3 +45,6 @@ build/
 .idea/inspectionProfiles/
 .idea/encodings.xml
 .idea/misc.xml
+/.idea/dataSources.xml
+/.idea/db-forest-config.xml
+/.idea/sqldialects.xml
