@@ -3,6 +3,7 @@ package com.hospital.api.catalog.dto;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * 号源余量视图：把 DB 余量和 Redis 快照摆在一起看。
@@ -16,6 +17,16 @@ public class StockVO {
     private LocalDate workDate;
     private String status;
     private Integer totalSlots;
+
+    /** 契约字段（接口文档 4.3）：对外展示的余量，优先 Redis 快照，未预热时回退 DB 值 */
+    private Integer availableSlots;
+
+    /** 契约字段（接口文档 4.3）：服务端时间，客户端据此校时与判断是否到放号时间 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime serverTime;
+
+    /** 契约字段（接口文档 4.3）：本次余量是否来自 Redis 快照；false 表示读的是 DB 兜底值 */
+    private Boolean cacheHit;
 
     /** DB 余量，对账基准 */
     private Integer dbAvailable;
@@ -60,6 +71,30 @@ public class StockVO {
 
     public void setTotalSlots(Integer totalSlots) {
         this.totalSlots = totalSlots;
+    }
+
+    public Integer getAvailableSlots() {
+        return availableSlots;
+    }
+
+    public void setAvailableSlots(Integer availableSlots) {
+        this.availableSlots = availableSlots;
+    }
+
+    public LocalDateTime getServerTime() {
+        return serverTime;
+    }
+
+    public void setServerTime(LocalDateTime serverTime) {
+        this.serverTime = serverTime;
+    }
+
+    public Boolean getCacheHit() {
+        return cacheHit;
+    }
+
+    public void setCacheHit(Boolean cacheHit) {
+        this.cacheHit = cacheHit;
     }
 
     public Integer getDbAvailable() {

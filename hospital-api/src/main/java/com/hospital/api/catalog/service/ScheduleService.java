@@ -14,6 +14,7 @@ import com.hospital.common.stock.SlotStockRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
@@ -96,6 +97,10 @@ public class ScheduleService {
         vo.setRedisAvailable(redisAvailable);
         vo.setPreheated(redisAvailable != null);
         vo.setDiff(redisAvailable == null || dbAvailable == null ? null : dbAvailable - redisAvailable);
+        // 契约字段（接口文档 4.3）：availableSlots 优先 Redis，未预热回退 DB；cacheHit 标记本次来源
+        vo.setAvailableSlots(redisAvailable != null ? redisAvailable : dbAvailable);
+        vo.setServerTime(LocalDateTime.now());
+        vo.setCacheHit(redisAvailable != null);
         return vo;
     }
 }
