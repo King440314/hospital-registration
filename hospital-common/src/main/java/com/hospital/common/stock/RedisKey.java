@@ -52,4 +52,9 @@ public final class RedisKey {
     public static String idem(String idempotentKey) {
         return "idem:" + idempotentKey;
     }
+
+    /** 下单号日序列，String（INCR），用于生成 orderNo；TTL 2 天。 */
+    public static String orderSeq(String yyyyMMdd) {
+        return "order:seq:" + yyyyMMdd;
+    }
 }

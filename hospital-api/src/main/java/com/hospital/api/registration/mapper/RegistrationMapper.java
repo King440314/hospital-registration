@@ -1,15 +1,18 @@
 package com.hospital.api.registration.mapper;
 
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.hospital.api.registration.entity.Registration;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDate;
 
 /**
- * 挂号单计数查询（prepare 的准入判断都用它）。
+ * 挂号单的读写。准入计数 + 下单落库都在这里。
  * <p>
- * 全部直接吃 {@code registration} 的冗余字段（doctor_id / department_id / work_date），
+ * 计数全部直接吃 {@code registration} 的冗余字段（doctor_id / department_id / work_date），
  * 不 join {@code doctor_schedule}——这正是 12/02 决定冗余的原因：
  * 准入校验是高频读，join 三张表不划算。
  * <p>
@@ -17,7 +20,28 @@ import java.time.LocalDate;
  * 所以历史单天然不计入限购与重复挂号。
  */
 @Mapper
-public interface RegistrationMapper {
+public interface RegistrationMapper extends BaseMapper<Registration> {
+
+    /** 幂等键查单：命中说明是重复提交，直接返回原单 */
+    @Select("""
+            SELECT * FROM registration WHERE idempotent_key = #{idempotentKey} LIMIT 1
+            """)
+    Registration selectByIdempotentKey(@Param("idempotentKey") String idempotentKey);
+
+    /**
+     * DB 侧余量 -1。<b>相对更新</b>（{@code available_slots - 1}）本身是原子的，
+     * 不需要 version 也不需要重试；条件 {@code available_slots > 0} 防止扣成负数。
+     * <p>
+     * version 留给对账回写绝对值（"以 DB 为准 SET 成某个数"）的场景。
+     *
+     * @return 1 成功；0 说明已经没号了
+     */
+    @Update("""
+            UPDATE doctor_schedule
+            SET available_slots = available_slots - 1
+            WHERE id = #{scheduleId} AND available_slots > 0
+            """)
+    int decreaseAvailable(@Param("scheduleId") Long scheduleId);
 
     /** 同一号源是否已有有效单（重复挂号） */
     @Select("""
