@@ -86,9 +86,10 @@ public class OrderService {
             throw BizException.of(ErrorCode.UNAUTHORIZED, "请先登录");
         }
 
-        // ① 幂等：同一 idempotentKey 重复提交，直接返回原单（完整幂等表 12/10 再补）
-        Registration exist = registrationMapper.selectByIdempotentKey(request.idempotentKey());
+        // ① 幂等：先 Redis（只存 orderNo），未命中回库查 idempotent_key
+        Registration exist = findByIdempotentKeyFast(request.idempotentKey());
         if (exist != null) {
+            checkIdempotentScope(exist, userId, request);
             log.info("下单幂等命中 orderNo={} idempotentKey={}", exist.getOrderNo(), request.idempotentKey());
             return toResponse(exist);
         }
@@ -113,14 +114,22 @@ public class OrderService {
         // ⑤ Lua 原子预扣（事务外）
         Instant deadline = SlotStockRepository.deadlineOf(slot.getWorkDate());
         SlotStockRepository.HoldOutcome held = stockRepository.hold(slot.getScheduleId(), userId, deadline);
-        switch (held) {
-            case OK -> {
+        if (held != SlotStockRepository.HoldOutcome.OK) {
+            // 预扣失败也可能是"重复提交"：先按幂等键回查，命中就返回原单而不是报错
+            Registration replay = findByIdempotentKeyFast(request.idempotentKey());
+            if (replay != null) {
+                checkIdempotentScope(replay, userId, request);
+                log.info("预扣未成功但命中幂等，返回原单 orderNo={} outcome={}", replay.getOrderNo(), held);
+                return toResponse(replay);
             }
-            case SOLD_OUT -> throw BizException.of(ErrorCode.NO_STOCK, "号源已约满");
-            case DUPLICATE -> throw BizException.of(ErrorCode.DUPLICATE_REGISTRATION, "你已经占用了该号源");
-            case NOT_PREHEATED -> {
-                log.warn("号源未预热就被下单 scheduleId={} userId={}", slot.getScheduleId(), userId);
-                throw BizException.of(ErrorCode.NO_STOCK, "号源尚未放号");
+            switch (held) {
+                case SOLD_OUT -> throw BizException.of(ErrorCode.NO_STOCK, "号源已约满");
+                case DUPLICATE -> throw BizException.of(ErrorCode.DUPLICATE_REGISTRATION, "你已经占用了该号源");
+                case NOT_PREHEATED -> {
+                    log.warn("号源未预热就被下单 scheduleId={} userId={}", slot.getScheduleId(), userId);
+                    throw BizException.of(ErrorCode.NO_STOCK, "号源尚未放号");
+                }
+                default -> throw BizException.of(ErrorCode.SYSTEM_ERROR, "库存状态异常：" + held);
             }
         }
 
@@ -130,6 +139,15 @@ public class OrderService {
             response = transactionTemplate.execute(status -> insertOrder(userId, slot, profile, request));
         } catch (DuplicateKeyException dup) {
             stockRepository.release(slot.getScheduleId(), userId, slot.getTotalSlots());
+            // 撞的是哪个唯一索引？重查幂等键即可区分，不用解析 MySQL 的错误文案
+            Registration dupOrder = registrationMapper.selectByIdempotentKey(request.idempotentKey());
+            if (dupOrder != null) {
+                checkIdempotentScope(dupOrder, userId, request);
+                cacheIdempotentKey(request.idempotentKey(), dupOrder.getOrderNo());
+                log.info("并发重复提交，命中幂等 orderNo={} idempotentKey={}",
+                        dupOrder.getOrderNo(), request.idempotentKey());
+                return toResponse(dupOrder);
+            }
             log.warn("唯一索引兜底拦截重复挂号 scheduleId={} userId={}", slot.getScheduleId(), userId);
             throw BizException.of(ErrorCode.DUPLICATE_REGISTRATION, "你已挂过该号源");
         } catch (RuntimeException ex) {
@@ -140,7 +158,10 @@ public class OrderService {
             throw BizException.of(ErrorCode.SYSTEM_ERROR, "下单失败，请重试");
         }
 
-        // ⑦ 事务提交之后再投递延迟消息：失败不回滚订单，靠对账/补偿兜底
+        // ⑦ 事务提交之后才写幂等缓存：事务内写会出现"缓存有、库里没有"的脏数据
+        cacheIdempotentKey(request.idempotentKey(), response.orderNo());
+
+        // ⑧ 事务提交之后再投递延迟消息：失败不回滚订单，靠对账/补偿兜底
         try {
             delaySender.sendExpireCheck(response.orderNo(), null, response.expireTime(), PAY_TIMEOUT_SECONDS);
         } catch (Exception ex) {
@@ -207,8 +228,7 @@ public class OrderService {
         }
     }
 
-    /** 单号：REG + 日期 + 6 位日内序列（Redis INCR），可读且天然唯一。 */
-    private String nextOrderNo() {
+    /** 单号：REG + 日期 + 6 位日内序列（Redis INCR），可读且天然唯一。 */    private String nextOrderNo() {
         String day = LocalDate.now().format(ORDER_DATE);
         String seqKey = RedisKey.orderSeq(day);
         Long seq = redis.opsForValue().increment(seqKey);
@@ -216,6 +236,44 @@ public class OrderService {
             redis.expire(seqKey, Duration.ofDays(2));
         }
         return String.format("REG%s%06d", day, seq == null ? 0L : seq);
+    }
+
+    /** 幂等查找：先 Redis（只存 orderNo，省一次库查），未命中再回库。 */
+    private Registration findByIdempotentKeyFast(String idempotentKey) {
+        String cachedOrderNo = redis.opsForValue().get(RedisKey.idem(idempotentKey));
+        if (cachedOrderNo != null) {
+            Registration cached = registrationMapper.selectByOrderNo(cachedOrderNo);
+            if (cached != null) {
+                return cached;
+            }
+            // 缓存有、库里没有 = 事务回滚后残留的脏缓存，删掉继续走正常流程
+            log.warn("幂等缓存指向不存在的单号，清理缓存 idempotentKey={} orderNo={}",
+                    idempotentKey, cachedOrderNo);
+            redis.delete(RedisKey.idem(idempotentKey));
+        }
+        return registrationMapper.selectByIdempotentKey(idempotentKey);
+    }
+
+    /** 幂等缓存 best-effort：写失败不影响下单结果，DB 的唯一索引才是权威。 */
+    private void cacheIdempotentKey(String idempotentKey, String orderNo) {
+        try {
+            redis.opsForValue().set(RedisKey.idem(idempotentKey), orderNo, Duration.ofHours(24));
+        } catch (Exception ex) {
+            log.warn("幂等缓存写入失败 idempotentKey={} orderNo={}", idempotentKey, orderNo, ex);
+        }
+    }
+
+    /**
+     * 幂等键必须绑定"账号 + 号源"：既防 A 拿到 B 的单（信息泄漏），
+     * 也防同一个键被复用到别的号源（客户端 bug）。
+     */
+    private void checkIdempotentScope(Registration exist, Long userId, CreateOrderRequest request) {
+        if (!userId.equals(exist.getUserId())) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "幂等键已被其它账号使用，请重新生成");
+        }
+        if (exist.getScheduleId() == null || !exist.getScheduleId().equals(request.scheduleId())) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "幂等键已用于其它号源，请重新生成后重试");
+        }
     }
 
     /** 幂等返回时也要把医生/科室补全；号源已被停诊删掉时降级为 null，不阻断返回。 */

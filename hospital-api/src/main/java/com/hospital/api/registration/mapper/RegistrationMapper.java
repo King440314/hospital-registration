@@ -28,6 +28,32 @@ public interface RegistrationMapper extends BaseMapper<Registration> {
             """)
     Registration selectByIdempotentKey(@Param("idempotentKey") String idempotentKey);
 
+    /** 按单号查单：幂等缓存（Redis idem:）只存 orderNo，命中后要回库取完整单据 */
+    @Select("""
+            SELECT * FROM registration WHERE order_no = #{orderNo} LIMIT 1
+            """)
+    Registration selectByOrderNo(@Param("orderNo") String orderNo);
+
+    /**
+     * 带状态守卫的状态流转，即"状态机的并发版本"。
+     * <p>
+     * 同一张单被并发支付/取消时，只有第一个能成功；第二个影响行数为 0，
+     * 调用方按"已被处理"做幂等返回，而不是报错。
+     * <p>
+     * 终止态（CANCELLED / EXPIRED / REFUNDED）顺手把 active_flag 置 NULL，
+     * 这样 uk_user_schedule 自动放行，用户之后能重新挂号，不用再补一条 UPDATE。
+     *
+     * @return 1 流转成功；0 状态已不是 from（被别人改过或本来就不同）
+     */
+    @Update("""
+            UPDATE registration
+            SET status = #{to},
+                update_time = NOW(),
+                active_flag = CASE WHEN #{to} IN ('CANCELLED', 'EXPIRED', 'REFUNDED') THEN NULL ELSE active_flag END
+            WHERE id = #{id} AND status = #{from}
+            """)
+    int transitStatus(@Param("id") Long id, @Param("from") String from, @Param("to") String to);
+
     /**
      * DB 侧余量 -1。<b>相对更新</b>（{@code available_slots - 1}）本身是原子的，
      * 不需要 version 也不需要重试；条件 {@code available_slots > 0} 防止扣成负数。
