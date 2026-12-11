@@ -42,5 +42,14 @@
             <groupId>io.swagger.core.v3</groupId>
             <artifactId>swagger-annotations-jakarta</artifactId>
         </dependency>
+
+        <!-- RocketMQ 原生客户端：故意不用 rocketmq-spring-boot-starter，
+             那个 2.3.x 面向 Boot 2，和 3.2 的自动装配容易打架；
+             这里只需要 DefaultMQProducer / DefaultMQPushConsumer 两个类 -->
+        <dependency>
+            <groupId>org.apache.rocketmq</groupId>
+            <artifactId>rocketmq-client</artifactId>
+            <version>5.3.1</version>
+        </dependency>
     </dependencies>
 </project>

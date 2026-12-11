@@ -17,6 +17,7 @@ import com.hospital.common.stock.SlotStockRepository;
 import com.hospital.common.web.UserContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
@@ -49,8 +50,6 @@ public class OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 
-    private static final int PAY_TIMEOUT_MINUTES = 30;
-    private static final long PAY_TIMEOUT_SECONDS = PAY_TIMEOUT_MINUTES * 60L;
     private static final String STATUS_PENDING_PAY = "PENDING_PAY";
     private static final String STATUS_OPEN = "OPEN";
     private static final int ACTIVE_FLAG = 1;
@@ -64,13 +63,18 @@ public class OrderService {
     private final TransactionTemplate transactionTemplate;
     private final OrderDelaySender delaySender;
 
+    /** 支付截止窗口，可配置：生产 30 分钟，自测可临时改成 1 分钟 */
+    private final int payTimeoutMinutes;
+    private final long payTimeoutSeconds;
+
     public OrderService(RegistrationMapper registrationMapper,
                         PatientProfileMapper profileMapper,
                         ScheduleService scheduleService,
                         SlotStockRepository stockRepository,
                         StringRedisTemplate redis,
                         TransactionTemplate transactionTemplate,
-                        OrderDelaySender delaySender) {
+                        OrderDelaySender delaySender,
+                        @Value("${hospital.order.pay-timeout-minutes:30}") int payTimeoutMinutes) {
         this.registrationMapper = registrationMapper;
         this.profileMapper = profileMapper;
         this.scheduleService = scheduleService;
@@ -78,6 +82,8 @@ public class OrderService {
         this.redis = redis;
         this.transactionTemplate = transactionTemplate;
         this.delaySender = delaySender;
+        this.payTimeoutMinutes = payTimeoutMinutes;
+        this.payTimeoutSeconds = payTimeoutMinutes * 60L;
     }
 
     public CreateOrderResponse create(CreateOrderRequest request) {
@@ -163,7 +169,7 @@ public class OrderService {
 
         // ⑧ 事务提交之后再投递延迟消息：失败不回滚订单，靠对账/补偿兜底
         try {
-            delaySender.sendExpireCheck(response.orderNo(), null, response.expireTime(), PAY_TIMEOUT_SECONDS);
+            delaySender.sendExpireCheck(response.orderNo(), response.expireTime(), payTimeoutSeconds);
         } catch (Exception ex) {
             log.error("延迟消息投递失败，订单保留 orderNo={}", response.orderNo(), ex);
         }
@@ -179,7 +185,7 @@ public class OrderService {
         }
 
         String orderNo = nextOrderNo();
-        LocalDateTime expireTime = LocalDateTime.now().plusMinutes(PAY_TIMEOUT_MINUTES);
+        LocalDateTime expireTime = LocalDateTime.now().plusMinutes(payTimeoutMinutes);
 
         Registration reg = new Registration();
         reg.setOrderNo(orderNo);
