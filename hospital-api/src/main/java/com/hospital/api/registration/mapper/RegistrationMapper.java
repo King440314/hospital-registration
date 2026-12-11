@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * 挂号单的读写。准入计数 + 下单落库都在这里。
@@ -33,6 +34,15 @@ public interface RegistrationMapper extends BaseMapper<Registration> {
             SELECT * FROM registration WHERE order_no = #{orderNo} LIMIT 1
             """)
     Registration selectByOrderNo(@Param("orderNo") String orderNo);
+
+    /** 超时扫描兜底：捞一批"仍是待支付、但已过支付截止时间"的单号 */
+    @Select("""
+            SELECT order_no FROM registration
+            WHERE status = 'PENDING_PAY' AND expire_time < NOW()
+            ORDER BY expire_time
+            LIMIT #{limit}
+            """)
+    List<String> selectExpiredPendingOrderNos(@Param("limit") int limit);
 
     /**
      * 带状态守卫的状态流转，即"状态机的并发版本"。
