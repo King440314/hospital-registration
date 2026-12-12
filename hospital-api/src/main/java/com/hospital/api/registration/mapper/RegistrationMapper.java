@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -43,6 +44,23 @@ public interface RegistrationMapper extends BaseMapper<Registration> {
             LIMIT #{limit}
             """)
     List<String> selectExpiredPendingOrderNos(@Param("limit") int limit);
+
+    /**
+     * 支付落地：状态流转 + 支付时间 + 就诊序号一条 SQL 完成。
+     * <p>
+     * 为什么不用"先 transit 再 UPDATE"：分两次写会出现"状态已是 PAID 但 queue_no 还是空"的窗口。
+     * {@code WHERE status = 'PENDING_PAY'} 就是状态守卫，返回 0 表示已被别人改过（并发支付/已取消/已过期）。
+     * <p>
+     * 注意：必须**先算好序号**再调这里。并发下可能白拿一个序号，但序号空洞无害。
+     */
+    @Update("""
+            UPDATE registration
+            SET status = 'PAID', pay_time = #{payTime}, queue_no = #{queueNo}
+            WHERE id = #{id} AND status = 'PENDING_PAY'
+            """)
+    int payIfPending(@Param("id") Long id,
+                     @Param("payTime") LocalDateTime payTime,
+                     @Param("queueNo") Integer queueNo);
 
     /**
      * 带状态守卫的状态流转，即"状态机的并发版本"。
