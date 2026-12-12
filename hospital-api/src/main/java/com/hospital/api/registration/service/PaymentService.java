@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -44,13 +45,16 @@ public class PaymentService {
     private final RegistrationMapper registrationMapper;
     private final OrderExpireHandler expireHandler;
     private final StringRedisTemplate redis;
+    private final TransactionTemplate transactionTemplate;
 
     public PaymentService(RegistrationMapper registrationMapper,
                           OrderExpireHandler expireHandler,
-                          StringRedisTemplate redis) {
+                          StringRedisTemplate redis,
+                          TransactionTemplate transactionTemplate) {
         this.registrationMapper = registrationMapper;
         this.expireHandler = expireHandler;
         this.redis = redis;
+        this.transactionTemplate = transactionTemplate;
     }
 
     /**
@@ -89,10 +93,17 @@ public class PaymentService {
             throw BizException.of(ErrorCode.ILLEGAL_STATE, "订单已超时并自动取消，请重新挂号");
         }
 
-        // ④ 先取序号，再用守卫 SQL 一次性落地（并发下可能白拿一个号，序号空洞无害）
-        int queueNo = nextQueueNo(reg.getScheduleId(), reg.getWorkDate());
-        int updated = registrationMapper.payIfPending(reg.getId(), now, queueNo);
-        if (updated == 0) {
+        // ④ 事务内两段式：先抢状态，抢到才分配序号（避免并发下白拿号、序号出现空洞）
+        Integer queueNo = transactionTemplate.execute(status -> {
+            int updated = registrationMapper.markPaid(reg.getId(), now);
+            if (updated == 0) {
+                return null;
+            }
+            int no = nextQueueNo(reg.getScheduleId(), reg.getWorkDate());
+            registrationMapper.updateQueueNo(reg.getId(), no);
+            return no;
+        });
+        if (queueNo == null) {
             Registration latest = registrationMapper.selectByOrderNo(orderNo);
             if (latest != null && STATUS_PAID.equals(latest.getStatus())) {
                 log.info("并发支付，另一请求已成功，幂等返回 orderNo={} queueNo={}",

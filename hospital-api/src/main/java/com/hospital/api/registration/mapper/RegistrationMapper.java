@@ -46,21 +46,26 @@ public interface RegistrationMapper extends BaseMapper<Registration> {
     List<String> selectExpiredPendingOrderNos(@Param("limit") int limit);
 
     /**
-     * 支付落地：状态流转 + 支付时间 + 就诊序号一条 SQL 完成。
+     * 支付第一步：抢占状态（PENDING_PAY → PAID）并写支付时间。
      * <p>
-     * 为什么不用"先 transit 再 UPDATE"：分两次写会出现"状态已是 PAID 但 queue_no 还是空"的窗口。
-     * {@code WHERE status = 'PENDING_PAY'} 就是状态守卫，返回 0 表示已被别人改过（并发支付/已取消/已过期）。
-     * <p>
-     * 注意：必须**先算好序号**再调这里。并发下可能白拿一个序号，但序号空洞无害。
+     * 分两步而不是一条 SQL，是为了让"就诊序号"只在抢到状态后才分配：
+     * 并发支付时，抢输的请求在这里就返回 0，不会白拿一个号，序号不会出现空洞。
+     * 两步在同一个事务里，中间状态对外不可见。
+     *
+     * @return 1 抢到；0 状态已不是 PENDING_PAY（并发支付/已取消/已过期）
      */
     @Update("""
             UPDATE registration
-            SET status = 'PAID', pay_time = #{payTime}, queue_no = #{queueNo}
+            SET status = 'PAID', pay_time = #{payTime}
             WHERE id = #{id} AND status = 'PENDING_PAY'
             """)
-    int payIfPending(@Param("id") Long id,
-                     @Param("payTime") LocalDateTime payTime,
-                     @Param("queueNo") Integer queueNo);
+    int markPaid(@Param("id") Long id, @Param("payTime") LocalDateTime payTime);
+
+    /** 支付第二步：写就诊序号（同一事务内，紧随 markPaid） */
+    @Update("""
+            UPDATE registration SET queue_no = #{queueNo} WHERE id = #{id}
+            """)
+    int updateQueueNo(@Param("id") Long id, @Param("queueNo") Integer queueNo);
 
     /**
      * 带状态守卫的状态流转，即"状态机的并发版本"。
