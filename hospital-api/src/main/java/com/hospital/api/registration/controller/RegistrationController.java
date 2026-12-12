@@ -6,14 +6,17 @@ import com.hospital.api.registration.dto.PayRequest;
 import com.hospital.api.registration.dto.PayResponse;
 import com.hospital.api.registration.dto.PrepareRequest;
 import com.hospital.api.registration.dto.PrepareResponse;
+import com.hospital.api.registration.dto.RegistrationDetailResponse;
 import com.hospital.api.registration.service.OrderService;
 import com.hospital.api.registration.service.PaymentService;
 import com.hospital.api.registration.service.PrepareService;
+import com.hospital.api.registration.service.RegistrationQueryService;
 import com.hospital.common.api.Result;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -33,13 +36,16 @@ public class RegistrationController {
     private final PrepareService prepareService;
     private final OrderService orderService;
     private final PaymentService paymentService;
+    private final RegistrationQueryService registrationQueryService;
 
     public RegistrationController(PrepareService prepareService,
                                   OrderService orderService,
-                                  PaymentService paymentService) {
+                                  PaymentService paymentService,
+                                  RegistrationQueryService registrationQueryService) {
         this.prepareService = prepareService;
         this.orderService = orderService;
         this.paymentService = paymentService;
+        this.registrationQueryService = registrationQueryService;
     }
 
     @Operation(summary = "抢号前置校验",
@@ -65,5 +71,12 @@ public class RegistrationController {
             @RequestBody(required = false) PayRequest request) {
         String channel = request == null ? null : request.payChannel();
         return Result.ok(paymentService.pay(orderNo, channel));
+    }
+
+    @Operation(summary = "挂号单详情", description = "按单号查询，只能查自己的单")
+    @GetMapping("/{orderNo}")
+    public Result<RegistrationDetailResponse> detail(
+            @Parameter(description = "业务单号") @PathVariable("orderNo") String orderNo) {
+        return Result.ok(registrationQueryService.detail(orderNo));
     }
 }
