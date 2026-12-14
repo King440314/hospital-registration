@@ -40,6 +40,7 @@ public class Registration {
     private String idempotentKey;
     private LocalDateTime payTime;
     private LocalDateTime cancelTime;
+    private String cancelReason;
     private LocalDateTime expireTime;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
@@ -186,6 +187,14 @@ public class Registration {
 
     public void setCancelTime(LocalDateTime cancelTime) {
         this.cancelTime = cancelTime;
+    }
+
+    public String getCancelReason() {
+        return cancelReason;
+    }
+
+    public void setCancelReason(String cancelReason) {
+        this.cancelReason = cancelReason;
     }
 
     public LocalDateTime getExpireTime() {

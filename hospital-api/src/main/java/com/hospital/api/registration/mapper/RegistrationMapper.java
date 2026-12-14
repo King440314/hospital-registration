@@ -82,10 +82,31 @@ public interface RegistrationMapper extends BaseMapper<Registration> {
             UPDATE registration
             SET status = #{to},
                 update_time = NOW(),
+                cancel_time = CASE WHEN #{to} IN ('CANCELLED', 'REFUNDED') THEN NOW() ELSE cancel_time END,
                 active_flag = CASE WHEN #{to} IN ('CANCELLED', 'EXPIRED', 'REFUNDED') THEN NULL ELSE active_flag END
             WHERE id = #{id} AND status = #{from}
             """)
     int transitStatus(@Param("id") Long id, @Param("from") String from, @Param("to") String to);
+
+    /**
+     * 取消 / 退号专用流转：带状态守卫，终止态释放唯一索引，同时写 cancel_time / cancel_reason。
+     * <p>
+     * 单独一条 SQL 而不是扩展 transitStatus：expire 路径不该写取消原因，
+     * 两条路径各自表达清楚，调用方不容易漏参数。
+     *
+     * @return 1 本次流转生效；0 状态已不是 from（并发重复取消 / 已被支付或超时处理）
+     */
+    @Update("""
+            UPDATE registration
+            SET status = #{to},
+                update_time = NOW(),
+                cancel_time = NOW(),
+                cancel_reason = #{reason},
+                active_flag = NULL
+            WHERE id = #{id} AND status = #{from}
+            """)
+    int cancelTransit(@Param("id") Long id, @Param("from") String from, @Param("to") String to,
+                      @Param("reason") String reason);
 
     /**
      * DB 侧余量 -1。<b>相对更新</b>（{@code available_slots - 1}）本身是原子的，

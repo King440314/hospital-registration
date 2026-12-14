@@ -1,5 +1,7 @@
 package com.hospital.api.registration.controller;
 
+import com.hospital.api.registration.dto.CancelRequest;
+import com.hospital.api.registration.dto.CancelResponse;
 import com.hospital.api.registration.dto.CreateOrderRequest;
 import com.hospital.api.registration.dto.CreateOrderResponse;
 import com.hospital.api.registration.dto.PayRequest;
@@ -7,6 +9,7 @@ import com.hospital.api.registration.dto.PayResponse;
 import com.hospital.api.registration.dto.PrepareRequest;
 import com.hospital.api.registration.dto.PrepareResponse;
 import com.hospital.api.registration.dto.RegistrationDetailResponse;
+import com.hospital.api.registration.service.CancelService;
 import com.hospital.api.registration.service.OrderService;
 import com.hospital.api.registration.service.PaymentService;
 import com.hospital.api.registration.service.PrepareService;
@@ -37,15 +40,18 @@ public class RegistrationController {
     private final OrderService orderService;
     private final PaymentService paymentService;
     private final RegistrationQueryService registrationQueryService;
+    private final CancelService cancelService;
 
     public RegistrationController(PrepareService prepareService,
                                   OrderService orderService,
                                   PaymentService paymentService,
-                                  RegistrationQueryService registrationQueryService) {
+                                  RegistrationQueryService registrationQueryService,
+                                  CancelService cancelService) {
         this.prepareService = prepareService;
         this.orderService = orderService;
         this.paymentService = paymentService;
         this.registrationQueryService = registrationQueryService;
+        this.cancelService = cancelService;
     }
 
     @Operation(summary = "抢号前置校验",
@@ -71,6 +77,17 @@ public class RegistrationController {
             @RequestBody(required = false) PayRequest request) {
         String channel = request == null ? null : request.payChannel();
         return Result.ok(paymentService.pay(orderNo, channel));
+    }
+
+    @Operation(summary = "取消/退号",
+            description = "PENDING_PAY→CANCELLED（未支付取消）；PAID→REFUNDED（已支付退号，模拟退款）；"
+                    + "DB 与 Redis 库存回补，重复取消幂等返回当前状态且不重复回补")
+    @PostMapping("/{orderNo}/cancel")
+    public Result<CancelResponse> cancel(
+            @Parameter(description = "业务单号") @PathVariable("orderNo") String orderNo,
+            @RequestBody(required = false) CancelRequest request) {
+        String reason = request == null ? null : request.reason();
+        return Result.ok(cancelService.cancel(orderNo, reason));
     }
 
     @Operation(summary = "挂号单详情", description = "按单号查询，只能查自己的单")

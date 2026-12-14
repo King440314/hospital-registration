@@ -54,6 +54,37 @@ public class RegistrationStateService {
         return true;
     }
 
+    /**
+     * 取消 / 退号流转：规则仍由 {@link ReservationStatus#canGoTo} 定义，
+     * 只有 {@code PENDING_PAY → CANCELLED} 与 {@code PAID → REFUNDED} 两条合法路径。
+     * <p>
+     * 与 {@link #transit} 的区别：这条路径额外写 {@code cancel_time / cancel_reason}，
+     * 并始终把 {@code active_flag} 置 NULL（释放唯一索引，允许用户重新挂号）。
+     *
+     * @return true 本次流转生效；false 已被并发请求处理
+     * @throws BizException 流转规则不允许（40905）或目标状态不是取消类终止态（40001）
+     */
+    public boolean cancel(Long registrationId, String from, String to, String reason) {
+        ReservationStatus fromStatus = parse(from);
+        ReservationStatus toStatus = parse(to);
+
+        if (toStatus != ReservationStatus.CANCELLED && toStatus != ReservationStatus.REFUNDED) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "取消流转的目标状态非法：" + to);
+        }
+        if (!fromStatus.canGoTo(toStatus)) {
+            throw BizException.of(ErrorCode.ILLEGAL_STATE, "非法状态流转：" + from + " -> " + to);
+        }
+
+        int rows = registrationMapper.cancelTransit(registrationId, from, to, reason);
+        if (rows == 0) {
+            log.info("取消失败（已被处理或当前状态不符）registrationId={} {} -> {}",
+                    registrationId, from, to);
+            return false;
+        }
+        log.info("取消流转成功 registrationId={} {} -> {} reason={}", registrationId, from, to, reason);
+        return true;
+    }
+
     private ReservationStatus parse(String raw) {
         if (raw == null || raw.isBlank()) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "状态不能为空");
