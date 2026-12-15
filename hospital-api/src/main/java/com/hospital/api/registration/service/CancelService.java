@@ -6,6 +6,7 @@ import com.hospital.api.catalog.service.ScheduleService;
 import com.hospital.api.registration.dto.CancelResponse;
 import com.hospital.api.registration.entity.Registration;
 import com.hospital.api.registration.mapper.RegistrationMapper;
+import com.hospital.api.waitlist.service.WaitlistNotifyService;
 import com.hospital.common.enums.CancelReason;
 import com.hospital.common.exception.BizException;
 import com.hospital.common.exception.ErrorCode;
@@ -52,19 +53,22 @@ public class CancelService {
     private final ScheduleService scheduleService;
     private final SlotStockRepository stockRepository;
     private final TransactionTemplate transactionTemplate;
+    private final WaitlistNotifyService waitlistNotifyService;
 
     public CancelService(RegistrationMapper registrationMapper,
                          DoctorScheduleMapper scheduleMapper,
                          RegistrationStateService stateService,
                          ScheduleService scheduleService,
                          SlotStockRepository stockRepository,
-                         TransactionTemplate transactionTemplate) {
+                         TransactionTemplate transactionTemplate,
+                         WaitlistNotifyService waitlistNotifyService) {
         this.registrationMapper = registrationMapper;
         this.scheduleMapper = scheduleMapper;
         this.stateService = stateService;
         this.scheduleService = scheduleService;
         this.stockRepository = stockRepository;
         this.transactionTemplate = transactionTemplate;
+        this.waitlistNotifyService = waitlistNotifyService;
     }
 
     /**
@@ -146,6 +150,16 @@ public class CancelService {
         } catch (Exception ex) {
             log.error("Redis 库存回补失败，等对账修复 orderNo={} scheduleId={}",
                     orderNo, reg.getScheduleId(), ex);
+        }
+
+        // ④b Redis 回补成功后异步通知候补队列（草稿口径：仅本次真正释放成功才通知）
+        if (stockRestored) {
+            try {
+                waitlistNotifyService.notifyStockRestored(reg.getScheduleId());
+            } catch (Exception ex) {
+                // 异步调用本身通常不会抛；这里兜底，通知失败绝不能影响取消结果
+                log.error("触发候补捡漏通知失败 scheduleId={} orderNo={}", reg.getScheduleId(), orderNo, ex);
+            }
         }
 
         // ⑤ 已支付走 mock 退款（本期没有真实支付网关，只记录并返回金额）

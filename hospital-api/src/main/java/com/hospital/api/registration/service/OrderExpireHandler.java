@@ -5,6 +5,7 @@ import com.hospital.api.catalog.mapper.DoctorScheduleMapper;
 import com.hospital.api.catalog.service.ScheduleService;
 import com.hospital.api.registration.entity.Registration;
 import com.hospital.api.registration.mapper.RegistrationMapper;
+import com.hospital.api.waitlist.service.WaitlistNotifyService;
 import com.hospital.common.stock.SlotStockRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,19 +44,22 @@ public class OrderExpireHandler {
     private final ScheduleService scheduleService;
     private final SlotStockRepository stockRepository;
     private final TransactionTemplate transactionTemplate;
+    private final WaitlistNotifyService waitlistNotifyService;
 
     public OrderExpireHandler(RegistrationMapper registrationMapper,
                               DoctorScheduleMapper scheduleMapper,
                               RegistrationStateService stateService,
                               ScheduleService scheduleService,
                               SlotStockRepository stockRepository,
-                              TransactionTemplate transactionTemplate) {
+                              TransactionTemplate transactionTemplate,
+                              WaitlistNotifyService waitlistNotifyService) {
         this.registrationMapper = registrationMapper;
         this.scheduleMapper = scheduleMapper;
         this.stateService = stateService;
         this.scheduleService = scheduleService;
         this.stockRepository = stockRepository;
         this.transactionTemplate = transactionTemplate;
+        this.waitlistNotifyService = waitlistNotifyService;
     }
 
     /**
@@ -102,15 +106,26 @@ public class OrderExpireHandler {
         }
 
         // 事务已提交，再回补 Redis；失败只记日志，交给对账（12/19）
+        boolean inventoryReleased = false;
         try {
             ScheduleVO slot = scheduleService.detail(reg.getScheduleId());
             SlotStockRepository.ReleaseOutcome outcome =
                     stockRepository.release(reg.getScheduleId(), reg.getUserId(), slot.getTotalSlots());
+            inventoryReleased = outcome == SlotStockRepository.ReleaseOutcome.RELEASED;
             log.info("超时取消完成 orderNo={} scheduleId={} userId={} redisRelease={}",
                     orderNo, reg.getScheduleId(), reg.getUserId(), outcome);
         } catch (Exception ex) {
             log.error("Redis 库存回补失败，等对账修复 orderNo={} scheduleId={}",
                     orderNo, reg.getScheduleId(), ex);
+        }
+
+        // Redis 回补成功后异步通知候补队列；通知失败不影响超时取消
+        if (inventoryReleased) {
+            try {
+                waitlistNotifyService.notifyStockRestored(reg.getScheduleId());
+            } catch (Exception ex) {
+                log.error("触发候补捡漏通知失败 scheduleId={} orderNo={}", reg.getScheduleId(), orderNo, ex);
+            }
         }
     }
 }

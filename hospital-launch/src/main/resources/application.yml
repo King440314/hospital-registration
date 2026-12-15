@@ -67,6 +67,11 @@ hospital:
   order:
     pay-timeout-minutes: 30
 
+  # 候补捡漏：退号/超时回补后通知队首 N 人，N 分钟捡漏窗口（轮询方案）
+  waitlist:
+    notify-count: 3
+    notify-window-minutes: 5
+
   # 超时未支付取消（RocketMQ 延迟消息 + 扫表兜底）
   mq:
     enabled: true

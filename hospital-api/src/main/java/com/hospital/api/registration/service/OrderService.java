@@ -10,6 +10,7 @@ import com.hospital.api.registration.mapper.RegistrationMapper;
 import com.hospital.api.registration.mq.OrderDelaySender;
 import com.hospital.api.user.entity.PatientProfile;
 import com.hospital.api.user.mapper.PatientProfileMapper;
+import com.hospital.api.waitlist.service.WaitlistService;
 import com.hospital.common.exception.BizException;
 import com.hospital.common.exception.ErrorCode;
 import com.hospital.common.stock.RedisKey;
@@ -62,6 +63,7 @@ public class OrderService {
     private final StringRedisTemplate redis;
     private final TransactionTemplate transactionTemplate;
     private final OrderDelaySender delaySender;
+    private final WaitlistService waitlistService;
 
     /** 支付截止窗口，可配置：生产 30 分钟，自测可临时改成 1 分钟 */
     private final int payTimeoutMinutes;
@@ -74,6 +76,7 @@ public class OrderService {
                         StringRedisTemplate redis,
                         TransactionTemplate transactionTemplate,
                         OrderDelaySender delaySender,
+                        WaitlistService waitlistService,
                         @Value("${hospital.order.pay-timeout-minutes:30}") int payTimeoutMinutes) {
         this.registrationMapper = registrationMapper;
         this.profileMapper = profileMapper;
@@ -82,6 +85,7 @@ public class OrderService {
         this.redis = redis;
         this.transactionTemplate = transactionTemplate;
         this.delaySender = delaySender;
+        this.waitlistService = waitlistService;
         this.payTimeoutMinutes = payTimeoutMinutes;
         this.payTimeoutSeconds = payTimeoutMinutes * 60L;
     }
@@ -166,6 +170,9 @@ public class OrderService {
 
         // ⑦ 事务提交之后才写幂等缓存：事务内写会出现"缓存有、库里没有"的脏数据
         cacheIdempotentKey(request.idempotentKey(), response.orderNo());
+
+        // ⑦b 候补履约清理：抢到号后从候补队列移除并置 FULFILLED（best-effort，失败不影响下单）
+        waitlistService.onOrderFulfilled(userId, slot.getScheduleId());
 
         // ⑧ 事务提交之后再投递延迟消息：失败不回滚订单，靠对账/补偿兜底
         try {
