@@ -154,4 +154,29 @@ CREATE TABLE IF NOT EXISTS blacklist (
     PRIMARY KEY (id), KEY idx_user_expire (user_id, expire_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户黑名单';
 
+-- ------------------------------------------------------------
+-- 8. 候补队列（12/15 新增）
+--    Redis waitlist:{scheduleId} ZSet 负责排队顺序（member=userId, score=入队时间）；
+--    本表负责 waitlistId、状态与通知时间留痕。
+--    active_flag: 1 有效（WAITING/NOTIFIED）；FULFILLED/CANCELLED 置 NULL
+--    唯一索引对 NULL 不生效，所以同一用户同一号源最多一条有效候补，结束后可重新排队
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS waitlist (
+  id                 BIGINT      NOT NULL AUTO_INCREMENT,
+  user_id            BIGINT      NOT NULL,
+  schedule_id        BIGINT      NOT NULL,
+  status             VARCHAR(16) NOT NULL DEFAULT 'WAITING'
+                     COMMENT 'WAITING/NOTIFIED/FULFILLED/CANCELLED',
+  active_flag        TINYINT     NULL DEFAULT 1
+                     COMMENT '1 有效（WAITING/NOTIFIED）；结束置 NULL',
+  notify_time        DATETIME    DEFAULT NULL COMMENT '捡漏通知时间',
+  notify_expire_time DATETIME    DEFAULT NULL COMMENT '捡漏通知失效时间（5 分钟窗口）',
+  create_time        DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time        DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_user_schedule_active (user_id, schedule_id, active_flag),
+  KEY idx_schedule_status (schedule_id, status),
+  KEY idx_user_status (user_id, status, create_time)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '候补队列记录';
+
 
