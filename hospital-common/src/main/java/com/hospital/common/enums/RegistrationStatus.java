@@ -11,5 +11,6 @@ public enum RegistrationStatus {
     EXPIRED,
     REFUNDED,
     COMPLETED,
-    SUSPENDED
+    SUSPENDED,
+    NO_SHOW
 }

@@ -179,4 +179,26 @@ CREATE TABLE IF NOT EXISTS waitlist (
   KEY idx_user_status (user_id, status, create_time)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '候补队列记录';
 
+-- ------------------------------------------------------------
+-- 9. 爽约记录（12/16 新增）
+--    由管理端爽约标记接口写入；uk_order_no 保证同一挂号单只记一次
+--    operator_id 为 NULL 表示系统自动判定；管理端手动标记记录管理员 ID
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS no_show_record (
+  id            BIGINT      NOT NULL AUTO_INCREMENT,
+  order_no      VARCHAR(32) NOT NULL,
+  user_id       BIGINT      NOT NULL,
+  schedule_id   BIGINT      NOT NULL,
+  doctor_id     BIGINT      NOT NULL,
+  department_id BIGINT      NOT NULL,
+  work_date     DATE        NOT NULL,
+  period        VARCHAR(8)  NOT NULL,
+  reason        VARCHAR(64) DEFAULT NULL,
+  operator_id   BIGINT      DEFAULT NULL COMMENT 'NULL=系统自动判定',
+  create_time   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_order_no (order_no),
+  KEY idx_user_time (user_id, create_time)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '爽约记录';
+
 

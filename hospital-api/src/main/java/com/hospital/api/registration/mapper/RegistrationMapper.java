@@ -83,7 +83,7 @@ public interface RegistrationMapper extends BaseMapper<Registration> {
             SET status = #{to},
                 update_time = NOW(),
                 cancel_time = CASE WHEN #{to} IN ('CANCELLED', 'REFUNDED') THEN NOW() ELSE cancel_time END,
-                active_flag = CASE WHEN #{to} IN ('CANCELLED', 'EXPIRED', 'REFUNDED') THEN NULL ELSE active_flag END
+                active_flag = CASE WHEN #{to} IN ('CANCELLED', 'EXPIRED', 'REFUNDED', 'NO_SHOW') THEN NULL ELSE active_flag END
             WHERE id = #{id} AND status = #{from}
             """)
     int transitStatus(@Param("id") Long id, @Param("from") String from, @Param("to") String to);

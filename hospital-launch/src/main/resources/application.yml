@@ -72,6 +72,12 @@ hospital:
     notify-count: 3
     notify-window-minutes: 5
 
+  # 爽约与黑名单自动判定：每次爽约扣信用分；累计达到阈值自动拉黑 N 天
+  no-show:
+    credit-deduct: 10
+    blacklist-threshold: 3
+    blacklist-days: 90
+
   # 超时未支付取消（RocketMQ 延迟消息 + 扫表兜底）
   mq:
     enabled: true

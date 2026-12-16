@@ -16,16 +16,18 @@ public enum ReservationStatus {
     EXPIRED,
     REFUNDED,
     COMPLETED,
-    SUSPENDED;
+    SUSPENDED,
+    NO_SHOW;
 
     private static final Map<ReservationStatus, Set<ReservationStatus>> NEXT = Map.of(
             PENDING_PAY, EnumSet.of(PAID, CANCELLED, EXPIRED),
-            PAID, EnumSet.of(REFUNDED, COMPLETED, SUSPENDED),
+            PAID, EnumSet.of(REFUNDED, COMPLETED, SUSPENDED, NO_SHOW),
             SUSPENDED, EnumSet.of(REFUNDED),
             CANCELLED, EnumSet.noneOf(ReservationStatus.class),
             EXPIRED, EnumSet.noneOf(ReservationStatus.class),
             REFUNDED, EnumSet.noneOf(ReservationStatus.class),
-            COMPLETED, EnumSet.noneOf(ReservationStatus.class)
+            COMPLETED, EnumSet.noneOf(ReservationStatus.class),
+            NO_SHOW, EnumSet.noneOf(ReservationStatus.class)
     );
 
     public boolean canGoTo(ReservationStatus next) {

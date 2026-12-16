@@ -15,7 +15,7 @@ public record RegistrationDetailResponse(
         @Schema(description = "业务单号", example = "REG20261212000001")
         String orderNo,
 
-        @Schema(description = "状态：PENDING_PAY / PAID / CANCELLED / EXPIRED / REFUNDED / COMPLETED", example = "PAID")
+        @Schema(description = "状态：PENDING_PAY / PAID / CANCELLED / EXPIRED / REFUNDED / COMPLETED / SUSPENDED / NO_SHOW", example = "PAID")
         String status,
 
         @Schema(description = "号源 ID", example = "381")
