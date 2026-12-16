@@ -14,7 +14,6 @@ import com.hospital.common.stock.SlotStockRepository;
 import com.hospital.common.web.UserContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -55,10 +54,7 @@ public class PrepareService {
     private final ScheduleService scheduleService;
     private final SlotStockRepository stockRepository;
     private final StringRedisTemplate redis;
-
-    private final int dailyLimit;
-    private final int sameDoctorLimit;
-    private final int sameDepartmentLimit;
+    private final RegistrationLimitService limitService;
 
     public PrepareService(SysUserMapper userMapper,
                           BlacklistMapper blacklistMapper,
@@ -66,18 +62,14 @@ public class PrepareService {
                           ScheduleService scheduleService,
                           SlotStockRepository stockRepository,
                           StringRedisTemplate redis,
-                          @Value("${hospital.limit.daily:3}") int dailyLimit,
-                          @Value("${hospital.limit.same-doctor:1}") int sameDoctorLimit,
-                          @Value("${hospital.limit.same-department:1}") int sameDepartmentLimit) {
+                          RegistrationLimitService limitService) {
         this.userMapper = userMapper;
         this.blacklistMapper = blacklistMapper;
         this.registrationMapper = registrationMapper;
         this.scheduleService = scheduleService;
         this.stockRepository = stockRepository;
         this.redis = redis;
-        this.dailyLimit = dailyLimit;
-        this.sameDoctorLimit = sameDoctorLimit;
-        this.sameDepartmentLimit = sameDepartmentLimit;
+        this.limitService = limitService;
     }
 
     public PrepareResponse prepare(Long scheduleId) {
@@ -106,21 +98,8 @@ public class PrepareService {
             throw BizException.of(ErrorCode.ILLEGAL_STATE, "号源数据异常：缺少就诊日期");
         }
 
-        // 4. 限购：同医生同日 ≤ N、同科室同日 ≤ N、同日总数 ≤ N
-        if (registrationMapper.countActiveByDoctor(userId, slot.getDoctorId(), slot.getWorkDate())
-                >= sameDoctorLimit) {
-            throw BizException.of(ErrorCode.LIMIT_EXCEEDED,
-                    "同一医生同一天只能挂 " + sameDoctorLimit + " 个号");
-        }
-        if (registrationMapper.countActiveByDepartment(userId, slot.getDepartmentId(), slot.getWorkDate())
-                >= sameDepartmentLimit) {
-            throw BizException.of(ErrorCode.LIMIT_EXCEEDED,
-                    "同一科室同一天只能挂 " + sameDepartmentLimit + " 个号");
-        }
-        if (registrationMapper.countActiveByDate(userId, slot.getWorkDate()) >= dailyLimit) {
-            throw BizException.of(ErrorCode.LIMIT_EXCEEDED,
-                    "同一天最多挂 " + dailyLimit + " 个号");
-        }
+        // 4. 限购：同医生同日 ≤ N、同科室同日 ≤ N、同日总数 ≤ N（与下单事务内复检共用同一实现）
+        limitService.checkLimits(userId, slot);
 
         // 5. 重复挂号
         if (registrationMapper.countActiveBySchedule(userId, scheduleId) > 0) {

@@ -64,6 +64,7 @@ public class OrderService {
     private final TransactionTemplate transactionTemplate;
     private final OrderDelaySender delaySender;
     private final WaitlistService waitlistService;
+    private final RegistrationLimitService limitService;
 
     /** 支付截止窗口，可配置：生产 30 分钟，自测可临时改成 1 分钟 */
     private final int payTimeoutMinutes;
@@ -77,6 +78,7 @@ public class OrderService {
                         TransactionTemplate transactionTemplate,
                         OrderDelaySender delaySender,
                         WaitlistService waitlistService,
+                        RegistrationLimitService limitService,
                         @Value("${hospital.order.pay-timeout-minutes:30}") int payTimeoutMinutes) {
         this.registrationMapper = registrationMapper;
         this.profileMapper = profileMapper;
@@ -86,6 +88,7 @@ public class OrderService {
         this.transactionTemplate = transactionTemplate;
         this.delaySender = delaySender;
         this.waitlistService = waitlistService;
+        this.limitService = limitService;
         this.payTimeoutMinutes = payTimeoutMinutes;
         this.payTimeoutSeconds = payTimeoutMinutes * 60L;
     }
@@ -183,9 +186,12 @@ public class OrderService {
         return response;
     }
 
-    /** 事务内：DB 余量 -1 + 插入挂号单。抛异常即回滚，由调用方负责回补 Redis。 */
+    /** 事务内：限购复检 + DB 余量 -1 + 插入挂号单。抛异常即回滚，由调用方负责回补 Redis。 */
     private CreateOrderResponse insertOrder(Long userId, ScheduleVO slot, PatientProfile profile,
                                             CreateOrderRequest request) {
+        // 事务内第一句：锁用户行并复检限购（防 prepare 后并发下单绕过限购）
+        limitService.lockAndCheckLimits(userId, slot);
+
         int updated = registrationMapper.decreaseAvailable(slot.getScheduleId());
         if (updated == 0) {
             throw BizException.of(ErrorCode.NO_STOCK, "号源已约满");
