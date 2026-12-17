@@ -23,6 +23,7 @@
         <springdoc.version>2.3.0</springdoc.version>
         <swagger.version>2.2.19</swagger.version>
         <jjwt.version>0.12.6</jjwt.version>
+        <sentinel.version>1.8.8</sentinel.version>
     </properties>
 
     <modules>
@@ -73,6 +74,25 @@
                 <groupId>io.swagger.core.v3</groupId>
                 <artifactId>swagger-annotations-jakarta</artifactId>
                 <version>${swagger.version}</version>
+            </dependency>
+
+            <!-- Sentinel 1.8.8：用原生 core + SphU 手动埋点，不引 Spring Cloud Alibaba starter，
+                 避开 Boot 3.2 自动装配兼容问题（与 RocketMQ 原生 client 取舍一致） -->
+            <dependency>
+                <groupId>com.alibaba.csp</groupId>
+                <artifactId>sentinel-core</artifactId>
+                <version>${sentinel.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba.csp</groupId>
+                <artifactId>sentinel-transport-simple-http</artifactId>
+                <version>${sentinel.version}</version>
+            </dependency>
+            <!-- 热点参数限流模块（ParamFlowRule / ParamFlowRuleManager） -->
+            <dependency>
+                <groupId>com.alibaba.csp</groupId>
+                <artifactId>sentinel-parameter-flow-control</artifactId>
+                <version>${sentinel.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

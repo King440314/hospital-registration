@@ -51,5 +51,16 @@
             <artifactId>rocketmq-client</artifactId>
             <version>5.3.1</version>
         </dependency>
+
+        <!-- Sentinel 核心：SphU 手动埋点（接口级限流 + 热点参数 + 熔断降级） -->
+        <dependency>
+            <groupId>com.alibaba.csp</groupId>
+            <artifactId>sentinel-core</artifactId>
+        </dependency>
+        <!-- 热点参数限流（ParamFlowRule 所在模块） -->
+        <dependency>
+            <groupId>com.alibaba.csp</groupId>
+            <artifactId>sentinel-parameter-flow-control</artifactId>
+        </dependency>
     </dependencies>
 </project>

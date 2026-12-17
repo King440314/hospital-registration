@@ -78,6 +78,28 @@ hospital:
     blacklist-threshold: 3
     blacklist-days: 90
 
+  # Sentinel 限流与降级：规则由 SentinelRuleInitializer 启动时加载（无 Spring Cloud starter）
+  # create/prepare 接口级阈值要高于 Gate 1 的并发峰值（100 并发约 140 QPS），避免压测被误杀
+  sentinel:
+    enabled: true
+    flow:
+      prepare-qps: 300
+      create-qps: 500
+      cancel-qps: 20
+      waitlist-qps: 20
+      stock-qps: 500
+    param:
+      prepare-per-user-qps: 2
+      create-per-user-qps: 2
+      cancel-per-user-qps: 2
+      waitlist-per-user-qps: 2
+    degrade:
+      prepare-rt-ms: 1000
+      create-rt-ms: 1500
+      stat-interval-ms: 10000
+      min-request-amount: 5
+      time-window-seconds: 10
+
   # 超时未支付取消（RocketMQ 延迟消息 + 扫表兜底）
   mq:
     enabled: true

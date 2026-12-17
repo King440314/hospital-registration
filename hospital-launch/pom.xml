@@ -56,6 +56,13 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+
+        <!-- Sentinel 传输模块：运行时连接 Dashboard（-Dcsp.sentinel.dashboard.server=...） -->
+        <dependency>
+            <groupId>com.alibaba.csp</groupId>
+            <artifactId>sentinel-transport-simple-http</artifactId>
+            <scope>runtime</scope>
+        </dependency>
     </dependencies>
 
     <build>
