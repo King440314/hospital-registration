@@ -5,7 +5,10 @@ import com.hospital.api.waitlist.dto.WaitlistItemResponse;
 import com.hospital.api.waitlist.dto.WaitlistJoinResponse;
 import com.hospital.api.waitlist.dto.WaitlistNotificationResponse;
 import com.hospital.api.waitlist.service.WaitlistService;
+import com.hospital.api.config.sentinel.SentinelGuard;
+import com.hospital.api.config.sentinel.SentinelResources;
 import com.hospital.common.api.Result;
+import com.hospital.common.web.UserContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,16 +35,19 @@ import java.util.List;
 public class WaitlistController {
 
     private final WaitlistService waitlistService;
+    private final SentinelGuard sentinelGuard;
 
-    public WaitlistController(WaitlistService waitlistService) {
+    public WaitlistController(WaitlistService waitlistService, SentinelGuard sentinelGuard) {
         this.waitlistService = waitlistService;
+        this.sentinelGuard = sentinelGuard;
     }
 
     @Operation(summary = "加入候补",
             description = "已实名患者对售罄的号源加入候补；重复加入幂等返回原记录与当前排名")
     @PostMapping
     public Result<WaitlistJoinResponse> join(@Valid @RequestBody JoinWaitlistRequest request) {
-        return Result.ok(waitlistService.join(request.scheduleId()));
+        return Result.ok(sentinelGuard.execute(SentinelResources.WAITLIST_JOIN, UserContext.userId(),
+                () -> waitlistService.join(request.scheduleId())));
     }
 
     @Operation(summary = "取消候补", description = "只能取消自己的候补；重复取消幂等返回成功")

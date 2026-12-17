@@ -4,6 +4,8 @@ import com.hospital.api.catalog.dto.ScheduleQuery;
 import com.hospital.api.catalog.dto.ScheduleVO;
 import com.hospital.api.catalog.dto.StockVO;
 import com.hospital.api.catalog.service.ScheduleService;
+import com.hospital.api.config.sentinel.SentinelGuard;
+import com.hospital.api.config.sentinel.SentinelResources;
 import com.hospital.common.api.PageResult;
 import com.hospital.common.api.Result;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,9 +24,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ScheduleController {
 
     private final ScheduleService scheduleService;
+    private final SentinelGuard sentinelGuard;
 
-    public ScheduleController(ScheduleService scheduleService) {
+    public ScheduleController(ScheduleService scheduleService, SentinelGuard sentinelGuard) {
         this.scheduleService = scheduleService;
+        this.sentinelGuard = sentinelGuard;
     }
 
     @Operation(summary = "号源列表", description = "分页查询号源；onlyAvailable 默认 true，只返回有余量的号源")
@@ -45,6 +49,7 @@ public class ScheduleController {
     @GetMapping("/{id}/stock")
     public Result<StockVO> stock(
             @Parameter(description = "号源 ID") @PathVariable("id") Long id) {
-        return Result.ok(scheduleService.stock(id));
+        return Result.ok(sentinelGuard.execute(SentinelResources.STOCK, null,
+                () -> scheduleService.stock(id)));
     }
 }

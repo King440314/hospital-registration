@@ -14,7 +14,10 @@ import com.hospital.api.registration.service.OrderService;
 import com.hospital.api.registration.service.PaymentService;
 import com.hospital.api.registration.service.PrepareService;
 import com.hospital.api.registration.service.RegistrationQueryService;
+import com.hospital.api.config.sentinel.SentinelGuard;
+import com.hospital.api.config.sentinel.SentinelResources;
 import com.hospital.common.api.Result;
+import com.hospital.common.web.UserContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -41,24 +44,28 @@ public class RegistrationController {
     private final PaymentService paymentService;
     private final RegistrationQueryService registrationQueryService;
     private final CancelService cancelService;
+    private final SentinelGuard sentinelGuard;
 
     public RegistrationController(PrepareService prepareService,
                                   OrderService orderService,
                                   PaymentService paymentService,
                                   RegistrationQueryService registrationQueryService,
-                                  CancelService cancelService) {
+                                  CancelService cancelService,
+                                  SentinelGuard sentinelGuard) {
         this.prepareService = prepareService;
         this.orderService = orderService;
         this.paymentService = paymentService;
         this.registrationQueryService = registrationQueryService;
         this.cancelService = cancelService;
+        this.sentinelGuard = sentinelGuard;
     }
 
     @Operation(summary = "抢号前置校验",
             description = "校验实名/黑名单/限购/重复挂号/号源状态，通过后返回一次性凭证 token（300 秒）")
     @PostMapping("/prepare")
     public Result<PrepareResponse> prepare(@Valid @RequestBody PrepareRequest request) {
-        return Result.ok(prepareService.prepare(request.scheduleId()));
+        return Result.ok(sentinelGuard.execute(SentinelResources.PREPARE, UserContext.userId(),
+                () -> prepareService.prepare(request.scheduleId())));
     }
 
     @Operation(summary = "创建挂号单",
@@ -66,7 +73,8 @@ public class RegistrationController {
                     + "返回 PENDING_PAY 的挂号单，超时未支付会被自动取消")
     @PostMapping
     public Result<CreateOrderResponse> create(@Valid @RequestBody CreateOrderRequest request) {
-        return Result.ok(orderService.create(request));
+        return Result.ok(sentinelGuard.execute(SentinelResources.CREATE, UserContext.userId(),
+                () -> orderService.create(request)));
     }
 
     @Operation(summary = "模拟支付",
@@ -87,7 +95,8 @@ public class RegistrationController {
             @Parameter(description = "业务单号") @PathVariable("orderNo") String orderNo,
             @RequestBody(required = false) CancelRequest request) {
         String reason = request == null ? null : request.reason();
-        return Result.ok(cancelService.cancel(orderNo, reason));
+        return Result.ok(sentinelGuard.execute(SentinelResources.CANCEL, UserContext.userId(),
+                () -> cancelService.cancel(orderNo, reason)));
     }
 
     @Operation(summary = "挂号单详情", description = "按单号查询，只能查自己的单")
