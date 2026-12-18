@@ -13,6 +13,7 @@
 | 消息 | RocketMQ 5.3.1（延迟消息，后续实现） |
 | ORM | MyBatis-Plus 3.5.7 |
 | 鉴权 | JWT（jjwt 0.12.6）+ 拦截器 + Redis 黑名单 |
+| 监控 | Micrometer + Prometheus + Grafana（`/actuator/prometheus`） |
 | 接口文档 | springdoc 2.3.0（`/v3/api-docs`）+ Apifox |
 | 部署 | Docker Compose |
 
@@ -104,6 +105,17 @@ curl http://localhost:8080/api/v1/ping
 curl http://localhost:8080/api/v1/departments
 ```
 
+### 6. 监控（Prometheus + Grafana）
+
+```bash
+docker compose up -d prometheus grafana
+curl http://localhost:8080/actuator/prometheus
+```
+
+- Prometheus：<http://localhost:9090>
+- Grafana：<http://localhost:3000>（admin/admin），Dashboard「医院挂号平台-核心指标」自动加载（QPS / RT / 库存 / 错误率）
+- 指标口径与 PromQL 见 [可观测性文档](docs/05-可观测性.md)，截图见 `docs/img/grafana-dashboard.png`
+
 ## 测试账号
 
 | 手机号 | 密码（客户端传 MD5） | 角色 |
@@ -132,6 +144,7 @@ curl http://localhost:8080/api/v1/departments
 - [需求边界](docs/01-需求边界.md)
 - [用例与主流程](docs/02-用例.md)
 - [数据库设计](docs/03-数据库设计.md)
+- [可观测性](docs/05-可观测性.md)
 - [接口文档](docs/plan/医院挂号平台-接口文档.md)
 - [每日任务规划](docs/plan/医院挂号平台-每日任务规划.md)
 
