@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.hospital.api.catalog.dto.ScheduleQuery;
 import com.hospital.api.catalog.dto.ScheduleVO;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDate;
@@ -34,4 +35,18 @@ public interface DoctorScheduleMapper {
             WHERE id = #{id} AND available_slots < total_slots
             """)
     int increaseAvailable(@Param("id") Long scheduleId);
+
+    /** 监控用：OPEN 且就诊日 >= 今天的号源 DB 余量总和（聚合指标，避免按 scheduleId 高基数打标签） */
+    @Select("""
+            SELECT COALESCE(SUM(available_slots), 0) FROM doctor_schedule
+            WHERE status = 'OPEN' AND work_date >= CURDATE()
+            """)
+    long sumOpenAvailable();
+
+    /** 监控用：OPEN 且就诊日 >= 今天的号源数量 */
+    @Select("""
+            SELECT COUNT(*) FROM doctor_schedule
+            WHERE status = 'OPEN' AND work_date >= CURDATE()
+            """)
+    long countOpenFuture();
 }

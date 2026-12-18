@@ -42,10 +42,20 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus,metrics
   endpoint:
     health:
       show-details: always
+    prometheus:
+      enabled: true
+  metrics:
+    tags:
+      application: hospital-registration
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      minimum-expected-value:
+        http.server.requests: 1ms
 
 logging:
   pattern:
@@ -77,6 +87,10 @@ hospital:
     credit-deduct: 10
     blacklist-threshold: 3
     blacklist-days: 90
+
+  # 监控自定义指标：库存 Gauge 定时刷新间隔
+  metrics:
+    stock-refresh-ms: 15000
 
   # Sentinel 限流与降级：规则由 SentinelRuleInitializer 启动时加载（无 Spring Cloud starter）
   # create/prepare 接口级阈值要高于 Gate 1 的并发峰值（100 并发约 140 QPS），避免压测被误杀

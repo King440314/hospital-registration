@@ -63,6 +63,13 @@
             <artifactId>sentinel-transport-simple-http</artifactId>
             <scope>runtime</scope>
         </dependency>
+
+        <!-- Micrometer Prometheus 注册表：暴露 /actuator/prometheus -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+            <scope>runtime</scope>
+        </dependency>
     </dependencies>
 
     <build>
