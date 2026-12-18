@@ -39,3 +39,38 @@ services:
       - ./docker/broker.conf:/home/rocketmq/broker.conf
     command: sh mqbroker -c /home/rocketmq/broker.conf
     restart: unless-stopped
+
+  # 监控：Prometheus 抓取宿主机应用 /actuator/prometheus（容器内 localhost 不是宿主机）
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: hospital-prometheus
+    volumes:
+      - ./docker/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  # 监控：Grafana 自动加载 Prometheus 数据源与 4 面板 Dashboard
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: hospital-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:
