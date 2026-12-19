@@ -92,6 +92,15 @@ hospital:
   metrics:
     stock-refresh-ms: 15000
 
+  # 库存对账 Job：两轮确认后自动修复（避免误修抢号/退号的在途事务）
+  reconcile:
+    enabled: true
+    interval-ms: 60000
+    initial-delay-ms: 30000
+    confirm-times: 2
+    alert-diff-threshold: 3
+    scope-days: 1
+
   # Sentinel 限流与降级：规则由 SentinelRuleInitializer 启动时加载（无 Spring Cloud starter）
   # create/prepare 接口级阈值要高于 Gate 1 的并发峰值（100 并发约 140 QPS），避免压测被误杀
   sentinel:

@@ -17,7 +17,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 @MapperScan({"com.hospital.api.user.mapper", "com.hospital.api.catalog.mapper",
         "com.hospital.api.registration.mapper", "com.hospital.api.waitlist.mapper",
-        "com.hospital.admin.schedule.mapper", "com.hospital.admin.registration.mapper"})
+        "com.hospital.admin.schedule.mapper", "com.hospital.admin.registration.mapper",
+        "com.hospital.admin.reconcile.mapper"})
 @SpringBootApplication
 public class HospitalApplication {
 
