@@ -170,3 +170,4 @@ curl http://localhost:8080/actuator/prometheus
 - **一致**：Redis 是快照，`doctor_schedule.available_slots` 是对账基准。
 - **鉴权**：JWT 无状态；登出用 Redis 黑名单（TTL = token 剩余有效期）。
 - **可观测**：TraceId 贯穿请求、日志、响应。
+- **最终一致**：库存对账 Job 以 `DB = total - 有效单数` 为基准检测 Redis 差异，两轮确认后自动修复并写 `reconcile_record` 审计/告警。
