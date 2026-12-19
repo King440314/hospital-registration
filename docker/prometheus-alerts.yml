@@ -1,0 +1,19 @@
+groups:
+  - name: hospital-reconcile
+    rules:
+      - alert: HospitalStockReconcileDiffDetected
+        expr: hospital_reconcile_diff_schedules > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis 与 DB 库存存在差异"
+          description: "持续 2 分钟存在差异号源，请查看对账日志与 reconcile_record 审计表"
+
+      - alert: HospitalStockRedisOver
+        expr: increase(hospital_reconcile_diffs_total{type="redis_over"}[5m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis 库存多于 DB（存在超卖/重复回补风险）"
+          description: "对账发现 REDIS_OVER，请立即查看 RECONCILE_ALERT 日志与 reconcile_record"
