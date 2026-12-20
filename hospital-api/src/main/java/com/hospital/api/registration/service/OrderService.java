@@ -1,6 +1,5 @@
 package com.hospital.api.registration.service;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.hospital.api.catalog.dto.ScheduleVO;
 import com.hospital.api.catalog.service.ScheduleService;
 import com.hospital.api.registration.dto.CreateOrderRequest;
@@ -108,8 +107,7 @@ public class OrderService {
         }
 
         // ② 就诊人一律以实名档案为准
-        PatientProfile profile = profileMapper.selectOne(
-                Wrappers.<PatientProfile>lambdaQuery().eq(PatientProfile::getUserId, userId).last("LIMIT 1"));
+        PatientProfile profile = profileMapper.selectByUserId(userId);
         if (profile == null) {
             throw BizException.of(ErrorCode.FORBIDDEN, "请先完成实名认证");
         }
