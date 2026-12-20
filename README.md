@@ -116,6 +116,18 @@ curl http://localhost:8080/actuator/prometheus
 - Grafana：<http://localhost:3000>（admin/admin），Dashboard「医院挂号平台-核心指标」自动加载（QPS / RT / 库存 / 错误率）
 - 指标口径与 PromQL 见 [可观测性文档](docs/05-可观测性.md)，截图见 `docs/img/grafana-dashboard.png`
 
+### 7. 单元测试
+
+```bash
+mvn test
+# 单个模块 / 单个测试类
+mvn -pl hospital-api -Dtest=OrderServiceTest test
+```
+
+- 单测使用 JUnit 5 + Mockito，不依赖 MySQL / Redis / RocketMQ / Docker；
+- JaCoCo 报告位于各模块 `target/site/jacoco/index.html`（`jacoco.csv` 可用于统计）；
+- 当前共 78 个测试：核心链路 7 个服务类（Prepare / Order / Payment / Cancel / OrderExpireHandler / RegistrationStateService / RegistrationLimitService）行覆盖率 98.6%、分支 90.1%；hospital-domain 行覆盖率 98.1%。
+
 ## 测试账号
 
 | 手机号 | 密码（客户端传 MD5） | 角色 |
