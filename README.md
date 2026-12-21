@@ -15,6 +15,7 @@
 | 鉴权 | JWT（jjwt 0.12.6）+ 拦截器 + Redis 黑名单 |
 | 监控 | Micrometer + Prometheus + Grafana（`/actuator/prometheus`） |
 | 接口文档 | springdoc 2.3.0（`/v3/api-docs`）+ Apifox |
+| 压测 | JMeter 5.6.3（全链路 1000 用户参数化） |
 | 部署 | Docker Compose |
 
 > 原计划的 Knife4j 已移除：文档由 springdoc 直接输出 OpenAPI，Apifox 导入后做调试与自动化测试，少一层 UI 依赖和版本冲突。
@@ -39,6 +40,7 @@ hospital-parent
 | 科室 | 科室列表 |
 | 医生 | 科室下医生、医生排班（日期区间 ≤14 天） |
 | 号源 | 分页查询（科室/医生/日期/号别/仅看有号）、详情 |
+| 压测 | JMeter 全链路脚本：登录 → 查号 → prepare → 抢号 → 支付，1000 用户参数化，JSON 提取 + 业务断言 |
 | 基础设施 | 统一响应、全局异常、TraceId、错误码、参数校验、分页 |
 
 ## 接口速览
@@ -128,6 +130,22 @@ mvn -pl hospital-api -Dtest=OrderServiceTest test
 - JaCoCo 报告位于各模块 `target/site/jacoco/index.html`（`jacoco.csv` 可用于统计）；
 - 当前共 78 个测试：核心链路 7 个服务类（Prepare / Order / Payment / Cancel / OrderExpireHandler / RegistrationStateService / RegistrationLimitService）行覆盖率 98.6%、分支 90.1%；hospital-domain 行覆盖率 98.1%。
 
+### 8. 压测（JMeter）
+
+- 数据准备 / 清理 SQL：`db/seed_jmeter_users.sql`（1000 账号 + 10 个 100 号专用号源）、`db/cleanup_jmeter_data.sql`；
+- 脚本：`jmeter/hospital-load-test.jmx`，参数文件：`jmeter/data/users.csv`（1000 行，无表头：`phone,password,scheduleId`）；
+- 完整步骤、造数预热、结果核对与 12/21 实测数据见 [压测手册](docs/06-压测手册.md)；
+- 快速运行（先启动应用并预热号源 `9001~9010`）：
+
+```bash
+jmeter -n -t jmeter/hospital-load-test.jmx \
+  -l jmeter/result/run.jtl -e -o jmeter/result/html-report \
+  -Jthreads=1000 -JrampUp=10 -Jloops=1 \
+  -JuserFile=$PWD/jmeter/data/users.csv
+```
+
+> 压测口径建议临时关闭 Sentinel：启动参数加 `--hospital.sentinel.enabled=false`；`jmeter/result/` 为本地运行产物，已 gitignore。
+
 ## 测试账号
 
 | 手机号 | 密码（客户端传 MD5） | 角色 |
@@ -148,7 +166,8 @@ mvn -pl hospital-api -Dtest=OrderServiceTest test
 ├── hospital-api/       患者端接口
 ├── hospital-admin/     管理端接口（待实现）
 ├── hospital-launch/    启动与配置
-└── docker-compose.yml  Redis / RocketMQ
+├── jmeter/             JMeter 压测脚本、1000 用户参数化数据
+└── docker-compose.yml  Redis / RocketMQ / Prometheus / Grafana
 ```
 
 ## 文档
@@ -157,6 +176,7 @@ mvn -pl hospital-api -Dtest=OrderServiceTest test
 - [用例与主流程](docs/02-用例.md)
 - [数据库设计](docs/03-数据库设计.md)
 - [可观测性](docs/05-可观测性.md)
+- [压测手册](docs/06-压测手册.md)
 - [接口文档](docs/plan/医院挂号平台-接口文档.md)
 - [每日任务规划](docs/plan/医院挂号平台-每日任务规划.md)
 
