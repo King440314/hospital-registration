@@ -134,7 +134,8 @@ mvn -pl hospital-api -Dtest=OrderServiceTest test
 
 - 数据准备 / 清理 SQL：`db/seed_jmeter_users.sql`（1000 账号 + 10 个 100 号专用号源）、`db/cleanup_jmeter_data.sql`；
 - 脚本：`jmeter/hospital-load-test.jmx`，参数文件：`jmeter/data/users.csv`（1000 行，无表头：`phone,password,scheduleId`）；
-- 完整步骤、造数预热、结果核对与 12/21 实测数据见 [压测手册](docs/06-压测手册.md)；
+- 完整步骤、造数预热、结果核对与 12/21 实测数据见 [压测手册](docs/06-压测手册.md)；12/22 优化前基线与瓶颈定位见 [压测报告](docs/07-压测报告.md)；
+- 批量采集单档基线：`PROFILE=0 bash jmeter/scripts/run-baseline-tier.sh L3 1000 1 10`（脚本自动复位/预热/压测/采集，慢 SQL 诊断见 `db/diag_slow_query.sql`）；
 - 快速运行（先启动应用并预热号源 `9001~9010`）：
 
 ```bash
@@ -177,6 +178,7 @@ jmeter -n -t jmeter/hospital-load-test.jmx \
 - [数据库设计](docs/03-数据库设计.md)
 - [可观测性](docs/05-可观测性.md)
 - [压测手册](docs/06-压测手册.md)
+- [压测报告](docs/07-压测报告.md)
 - [接口文档](docs/plan/医院挂号平台-接口文档.md)
 - [每日任务规划](docs/plan/医院挂号平台-每日任务规划.md)
 
