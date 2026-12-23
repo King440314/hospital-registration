@@ -8,13 +8,17 @@ spring:
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     # 本机 MySQL 8.0 已在 3306 运行；容器化的 MySQL 请改端口并替换这里的 URL
-    url: jdbc:mysql://localhost:3306/hospital?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    # 12/23 优化：useLocalSessionState 缓存会话状态（消除每次借出/状态检查的
+    # SELECT @@SESSION.transaction_read_only）；cachePrepStmts 缓存服务端预编译语句。
+    url: "jdbc:mysql://localhost:3306/hospital?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useLocalSessionState=true&cachePrepStmts=true&prepStmtCacheSize=250&prepStmtCacheSqlLimit=2048"
     username: root
     # 默认 root/root，改用环境变量 DB_PASSWORD 覆盖，或直接改这里
     password: 13563246810
     hikari:
-      maximum-pool-size: 10
-      minimum-idle: 2
+      # 12/23 优化：10 个连接在 500+ 并发下 pending 峰值 188、平均等连接 50~69ms
+      # 默认 30，部署到 2C4G 等小规格机器时可用 DB_POOL_MAX / DB_POOL_MIN 覆盖
+      maximum-pool-size: ${DB_POOL_MAX:30}
+      minimum-idle: ${DB_POOL_MIN:10}
       connection-timeout: 3000
 
   data:
