@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -72,6 +73,11 @@ public class PrepareService {
         this.limitService = limitService;
     }
 
+    /**
+     * 12/23 优化：只读事务让多条准入查询复用同一个连接（减少 Hikari 借出次数）；
+     * 本方法不改 DB，发 token 写 Redis 不受只读事务影响。
+     */
+    @Transactional(readOnly = true)
     public PrepareResponse prepare(Long scheduleId) {
         Long userId = UserContext.userId();
         if (userId == null) {

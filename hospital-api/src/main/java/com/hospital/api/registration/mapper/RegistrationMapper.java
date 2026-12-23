@@ -1,6 +1,7 @@
 package com.hospital.api.registration.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.hospital.api.registration.dto.RegistrationLimitCounts;
 import com.hospital.api.registration.entity.Registration;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -130,30 +131,23 @@ public interface RegistrationMapper extends BaseMapper<Registration> {
             """)
     int countActiveBySchedule(@Param("userId") Long userId, @Param("scheduleId") Long scheduleId);
 
-    /** 同一用户同一天的有效单数（当日总限购） */
+    /**
+     * 限购计数一次取回（12/23 优化：同医生 / 同科室 / 同日三条 COUNT 合并为一条）。
+     * <p>
+     * 口径不变：只统计该用户该就诊日的有效单（active_flag = 1）；
+     * SUM(condition) 在无匹配行时返回 NULL，用 COALESCE 兜底为 0。
+     */
     @Select("""
-            SELECT COUNT(*) FROM registration
-            WHERE user_id = #{userId} AND active_flag = 1 AND work_date = #{workDate}
+            SELECT COALESCE(SUM(CASE WHEN doctor_id = #{doctorId} THEN 1 ELSE 0 END), 0) AS doctorCount,
+                   COALESCE(SUM(CASE WHEN department_id = #{departmentId} THEN 1 ELSE 0 END), 0) AS departmentCount,
+                   COUNT(*) AS dayCount
+            FROM registration
+            WHERE user_id = #{userId}
+              AND active_flag = 1
+              AND work_date = #{workDate}
             """)
-    int countActiveByDate(@Param("userId") Long userId, @Param("workDate") LocalDate workDate);
-
-    /** 同一用户同一天同一医生的有效单数（同医生限购） */
-    @Select("""
-            SELECT COUNT(*) FROM registration
-            WHERE user_id = #{userId} AND active_flag = 1
-              AND work_date = #{workDate} AND doctor_id = #{doctorId}
-            """)
-    int countActiveByDoctor(@Param("userId") Long userId,
-                            @Param("doctorId") Long doctorId,
-                            @Param("workDate") LocalDate workDate);
-
-    /** 同一用户同一天同一科室的有效单数（同科室限购） */
-    @Select("""
-            SELECT COUNT(*) FROM registration
-            WHERE user_id = #{userId} AND active_flag = 1
-              AND work_date = #{workDate} AND department_id = #{departmentId}
-            """)
-    int countActiveByDepartment(@Param("userId") Long userId,
-                                @Param("departmentId") Long departmentId,
-                                @Param("workDate") LocalDate workDate);
+    RegistrationLimitCounts countActiveByDateAndScope(@Param("userId") Long userId,
+                                                      @Param("doctorId") Long doctorId,
+                                                      @Param("departmentId") Long departmentId,
+                                                      @Param("workDate") LocalDate workDate);
 }

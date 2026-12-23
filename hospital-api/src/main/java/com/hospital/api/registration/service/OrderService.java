@@ -144,10 +144,14 @@ public class OrderService {
             }
         }
 
-        // ⑥ 本地事务落库；任何失败都必须把 Redis 回补回去
+        // ⑥ 单号在事务外生成：Redis INCR 不再占用数据库连接和排班行锁；
+        //    事务失败最多跳过一个单号，不影响唯一性（12/23 优化，基线事务内持锁期间调 Redis）
+        String orderNo = nextOrderNo();
+
+        // ⑥b 本地事务落库；任何失败都必须把 Redis 回补回去
         CreateOrderResponse response;
         try {
-            response = transactionTemplate.execute(status -> insertOrder(userId, slot, profile, request));
+            response = transactionTemplate.execute(status -> insertOrder(userId, slot, profile, request, orderNo));
         } catch (DuplicateKeyException dup) {
             stockRepository.release(slot.getScheduleId(), userId, slot.getTotalSlots());
             // 撞的是哪个唯一索引？重查幂等键即可区分，不用解析 MySQL 的错误文案
@@ -186,7 +190,7 @@ public class OrderService {
 
     /** 事务内：限购复检 + DB 余量 -1 + 插入挂号单。抛异常即回滚，由调用方负责回补 Redis。 */
     private CreateOrderResponse insertOrder(Long userId, ScheduleVO slot, PatientProfile profile,
-                                            CreateOrderRequest request) {
+                                            CreateOrderRequest request, String orderNo) {
         // 事务内第一句：锁用户行并复检限购（防 prepare 后并发下单绕过限购）
         limitService.lockAndCheckLimits(userId, slot);
 
@@ -195,7 +199,6 @@ public class OrderService {
             throw BizException.of(ErrorCode.NO_STOCK, "号源已约满");
         }
 
-        String orderNo = nextOrderNo();
         LocalDateTime expireTime = LocalDateTime.now().plusMinutes(payTimeoutMinutes);
 
         Registration reg = new Registration();

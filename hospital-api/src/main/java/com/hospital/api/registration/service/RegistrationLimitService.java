@@ -1,6 +1,7 @@
 package com.hospital.api.registration.service;
 
 import com.hospital.api.catalog.dto.ScheduleVO;
+import com.hospital.api.registration.dto.RegistrationLimitCounts;
 import com.hospital.api.registration.mapper.RegistrationMapper;
 import com.hospital.api.user.mapper.SysUserMapper;
 import com.hospital.common.exception.BizException;
@@ -46,17 +47,18 @@ public class RegistrationLimitService {
 
     /** 只读校验：prepare 预检 / 下单复检共用。超限抛 40903。 */
     public void checkLimits(Long userId, ScheduleVO slot) {
-        if (registrationMapper.countActiveByDoctor(userId, slot.getDoctorId(), slot.getWorkDate())
-                >= sameDoctorLimit) {
+        // 12/23 优化：三条 COUNT 合并为一条 SQL（次数从 3 次降到 1 次，规则与错误文案不变）
+        RegistrationLimitCounts counts = registrationMapper.countActiveByDateAndScope(
+                userId, slot.getDoctorId(), slot.getDepartmentId(), slot.getWorkDate());
+        if (counts.getDoctorCount() >= sameDoctorLimit) {
             throw BizException.of(ErrorCode.LIMIT_EXCEEDED,
                     "同一医生同一天只能挂 " + sameDoctorLimit + " 个号");
         }
-        if (registrationMapper.countActiveByDepartment(userId, slot.getDepartmentId(), slot.getWorkDate())
-                >= sameDepartmentLimit) {
+        if (counts.getDepartmentCount() >= sameDepartmentLimit) {
             throw BizException.of(ErrorCode.LIMIT_EXCEEDED,
                     "同一科室同一天只能挂 " + sameDepartmentLimit + " 个号");
         }
-        if (registrationMapper.countActiveByDate(userId, slot.getWorkDate()) >= dailyLimit) {
+        if (counts.getDayCount() >= dailyLimit) {
             throw BizException.of(ErrorCode.LIMIT_EXCEEDED,
                     "同一天最多挂 " + dailyLimit + " 个号");
         }
