@@ -137,7 +137,8 @@ CREATE TABLE IF NOT EXISTS registration (
   UNIQUE KEY uk_user_schedule (user_id, schedule_id, active_flag),
   KEY idx_user_status (user_id, status, create_time),
   KEY idx_schedule_status (schedule_id, status),
-  KEY idx_work_date (work_date)
+  KEY idx_work_date (work_date),
+  KEY idx_user_active_work_date (user_id, active_flag, work_date)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '挂号单';
 
 -- ------------------------------------------------------------
