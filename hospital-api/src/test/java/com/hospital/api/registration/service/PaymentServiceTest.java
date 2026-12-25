@@ -9,6 +9,7 @@ import com.hospital.common.web.UserContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.transaction.TransactionStatus;
@@ -160,6 +161,20 @@ class PaymentServiceTest {
         assertThat(r.queueNo()).isEqualTo(2);
         assertThat(r.orderNo()).isEqualTo("REG001");
         verify(registrationMapper).updateQueueNo(1L, 2);
+    }
+
+    @Test
+    void pay_redisUnavailableDegradesToRateLimitedAndRollsBack() {
+        when(registrationMapper.markPaid(any(Long.class), any(LocalDateTime.class))).thenReturn(1);
+        when(valueOps.increment("queue:100")).thenThrow(new RedisConnectionFailureException("redis down"));
+
+        assertThatThrownBy(() -> service.pay("REG001", "MOCK"))
+                .isInstanceOf(BizException.class)
+                .satisfies(e -> {
+                    assertCode(e, ErrorCode.RATE_LIMITED.code());
+                    assertThat(((BizException) e).getMessage()).isEqualTo("系统繁忙，请稍后重试");
+                });
+        verify(registrationMapper, never()).updateQueueNo(any(Long.class), any(Integer.class));
     }
 
     @Test

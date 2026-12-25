@@ -11,6 +11,7 @@ import com.hospital.common.web.UserContext;
 import com.hospital.domain.reservation.ReservationStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -99,7 +100,14 @@ public class PaymentService {
             if (updated == 0) {
                 return null;
             }
-            int no = nextQueueNo(reg.getScheduleId(), reg.getWorkDate());
+            int no;
+            try {
+                no = nextQueueNo(reg.getScheduleId(), reg.getWorkDate());
+            } catch (DataAccessException ex) {
+                // 12/25 故障演练补齐：Redis 分配序号失败时抛出 42900，事务回滚为 PENDING_PAY
+                log.warn("支付分配就诊序号失败，事务回滚 orderNo={} err={}", orderNo, ex.getMessage());
+                throw BizException.of(ErrorCode.RATE_LIMITED, "系统繁忙，请稍后重试");
+            }
             registrationMapper.updateQueueNo(reg.getId(), no);
             return no;
         });
