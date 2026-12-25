@@ -180,6 +180,7 @@ jmeter -n -t jmeter/hospital-load-test.jmx \
 - [压测手册](docs/06-压测手册.md)
 - [压测报告](docs/07-压测报告.md)
 - [压测前后对比报告](docs/08-压测前后对比报告.md)
+- [故障演练报告](docs/09-故障演练报告.md)
 - [接口文档](docs/plan/医院挂号平台-接口文档.md)
 - [每日任务规划](docs/plan/医院挂号平台-每日任务规划.md)
 
