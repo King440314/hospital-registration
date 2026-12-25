@@ -10,6 +10,7 @@ import com.hospital.common.exception.BizException;
 import com.hospital.common.exception.ErrorCode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 
 import java.util.function.Supplier;
@@ -55,6 +56,13 @@ public class SentinelGuard {
         } catch (BizException ex) {
             // 业务失败（限购/重复/无库存等）是正常业务分支，不能触发熔断
             throw ex;
+        } catch (DataAccessException ex) {
+            // 12/25 故障演练补齐：Redis/DB 连接等基础设施异常统一降级为“暂停服务”，
+            // 返回 42900（HTTP 429）而不是 50000/500；业务上仍然 fail-closed，不降级查 DB 抢号。
+            Tracer.trace(ex);
+            log.warn("基础设施异常，降级返回 resource={} hotParam={} err={}",
+                    resource, hotParam, ex.getMessage());
+            throw BizException.of(ErrorCode.RATE_LIMITED, "系统繁忙，请稍后重试");
         } catch (RuntimeException ex) {
             Tracer.trace(ex);
             throw ex;
