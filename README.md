@@ -16,7 +16,8 @@
 | 监控 | Micrometer + Prometheus + Grafana（`/actuator/prometheus`） |
 | 接口文档 | springdoc 2.3.0（`/v3/api-docs`）+ Apifox |
 | 压测 | JMeter 5.6.3（全链路 1000 用户参数化） |
-| 部署 | Docker Compose |
+| 前端 | Vue 3 + Vite + Element Plus + Axios（3 页面：号源列表 / 抢号 / 我的预约） |
+| 部署 | Docker Compose（MySQL / Redis / RocketMQ / app）+ Nginx |
 
 > 原计划的 Knife4j 已移除：文档由 springdoc 直接输出 OpenAPI，Apifox 导入后做调试与自动化测试，少一层 UI 依赖和版本冲突。
 
@@ -40,7 +41,10 @@ hospital-parent
 | 科室 | 科室列表 |
 | 医生 | 科室下医生、医生排班（日期区间 ≤14 天） |
 | 号源 | 分页查询（科室/医生/日期/号别/仅看有号）、详情 |
+| 挂号 | prepare 凭证、下单、模拟支付、取消/退号、我的挂号单分页查询（`GET /api/v1/registrations`） |
 | 压测 | JMeter 全链路脚本：登录 → 查号 → prepare → 抢号 → 支付，1000 用户参数化，JSON 提取 + 业务断言 |
+| 前端 | Vue3 3 页面：号源列表、抢号（轮询余量/支付/取消）、我的预约（支付/取消/退号） |
+| 部署 | `docker-compose.prod.yml` 6 服务 + Nginx 反向代理，支持环境变量注入，详见 [部署与前端说明](docs/10-部署与前端.md) |
 | 基础设施 | 统一响应、全局异常、TraceId、错误码、参数校验、分页 |
 
 ## 接口速览
@@ -56,6 +60,11 @@ hospital-parent
 | GET | `/api/v1/doctors/{id}/schedules` | 否 | 医生排班 |
 | GET | `/api/v1/schedules` | 否 | 号源分页 |
 | GET | `/api/v1/schedules/{id}` | 否 | 号源详情 |
+| POST | `/api/v1/registrations/prepare` | 是 | 抢号前置校验 + 一次性凭证 |
+| POST | `/api/v1/registrations` | 是 | 创建挂号单 |
+| POST | `/api/v1/registrations/{orderNo}/pay` | 是 | 模拟支付 |
+| POST | `/api/v1/registrations/{orderNo}/cancel` | 是 | 取消/退号 |
+| GET | `/api/v1/registrations` | 是 | 我的挂号单分页 |
 | GET | `/api/v1/ping` | 否 | 连通性探针 |
 
 完整定义启动后访问：
@@ -128,7 +137,7 @@ mvn -pl hospital-api -Dtest=OrderServiceTest test
 
 - 单测使用 JUnit 5 + Mockito，不依赖 MySQL / Redis / RocketMQ / Docker；
 - JaCoCo 报告位于各模块 `target/site/jacoco/index.html`（`jacoco.csv` 可用于统计）；
-- 当前共 78 个测试：核心链路 7 个服务类（Prepare / Order / Payment / Cancel / OrderExpireHandler / RegistrationStateService / RegistrationLimitService）行覆盖率 98.6%、分支 90.1%；hospital-domain 行覆盖率 98.1%。
+- 当前共 85 个测试：核心链路服务类（Prepare / Order / Payment / Cancel / OrderExpireHandler / RegistrationStateService / RegistrationLimitService / RegistrationQueryService）以及 SentinelGuard 降级、支付 Redis 故障降级、我的预约分页等测试；核心 7 服务行覆盖率 98.6%、分支 90.1%；hospital-domain 行覆盖率 98.1%。
 
 ### 8. 压测（JMeter）
 
@@ -146,6 +155,23 @@ jmeter -n -t jmeter/hospital-load-test.jmx \
 ```
 
 > 压测口径建议临时关闭 Sentinel：启动参数加 `--hospital.sentinel.enabled=false`；`jmeter/result/` 为本地运行产物，已 gitignore。
+
+### 9. 生产/演示部署（Docker Compose + Nginx）
+
+- 生产编排：`docker-compose.prod.yml`（mysql / redis / rocketmq-namesrv / rocketmq-broker / app / nginx），
+  环境变量模板 `.env.example`，Nginx 配置 `docker/nginx/default.conf`，app 镜像 `deploy/Dockerfile`；
+- 前端源码在 `frontend/`，构建产物 `frontend/dist/` 由 Nginx 挂载；本地构建：
+
+```bash
+mvn -q -DskipTests package
+cp hospital-launch/target/hospital-registration.jar deploy/app.jar
+cd frontend && npm ci && npm run build && cd ..
+cp .env.example .env   # 修改 MYSQL_ROOT_PASSWORD / JWT_SECRET / HTTP_PORT
+docker compose -f docker-compose.prod.yml --env-file .env up -d mysql redis rocketmq-namesrv rocketmq-broker
+docker compose -f docker-compose.prod.yml --env-file .env up -d --build app nginx
+```
+
+- 完整部署步骤、放号预热命令、2C4G 资源与安全说明、验证记录见 [部署与前端说明](docs/10-部署与前端.md)。
 
 ## 测试账号
 
@@ -167,8 +193,12 @@ jmeter -n -t jmeter/hospital-load-test.jmx \
 ├── hospital-api/       患者端接口
 ├── hospital-admin/     管理端接口（待实现）
 ├── hospital-launch/    启动与配置
+├── frontend/           Vue3 + Element Plus 前端（号源列表 / 抢号 / 我的预约）
+├── deploy/             app 的 Dockerfile 与构建产物目录（app.jar 不入库）
 ├── jmeter/             JMeter 压测脚本、1000 用户参数化数据
-└── docker-compose.yml  Redis / RocketMQ / Prometheus / Grafana
+├── docker/             Nginx / RocketMQ / Prometheus / Grafana 配置
+├── docker-compose.yml  本机开发：Redis / RocketMQ / Prometheus / Grafana
+└── docker-compose.prod.yml  生产/演示：MySQL / Redis / RocketMQ / app / Nginx
 ```
 
 ## 文档
@@ -181,6 +211,7 @@ jmeter -n -t jmeter/hospital-load-test.jmx \
 - [压测报告](docs/07-压测报告.md)
 - [压测前后对比报告](docs/08-压测前后对比报告.md)
 - [故障演练报告](docs/09-故障演练报告.md)
+- [部署与前端说明](docs/10-部署与前端.md)
 - [接口文档](docs/plan/医院挂号平台-接口文档.md)
 - [每日任务规划](docs/plan/医院挂号平台-每日任务规划.md)
 
