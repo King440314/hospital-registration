@@ -16,6 +16,7 @@ import com.hospital.api.registration.service.PrepareService;
 import com.hospital.api.registration.service.RegistrationQueryService;
 import com.hospital.api.config.sentinel.SentinelGuard;
 import com.hospital.api.config.sentinel.SentinelResources;
+import com.hospital.common.api.PageResult;
 import com.hospital.common.api.Result;
 import com.hospital.common.web.UserContext;
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -97,6 +99,16 @@ public class RegistrationController {
         String reason = request == null ? null : request.reason();
         return Result.ok(sentinelGuard.execute(SentinelResources.CANCEL, UserContext.userId(),
                 () -> cancelService.cancel(orderNo, reason)));
+    }
+
+    @Operation(summary = "我的挂号单列表",
+            description = "只返回当前用户的挂号单，可按状态（逗号分隔）筛选，按创建时间倒序分页")
+    @GetMapping
+    public Result<PageResult<RegistrationDetailResponse>> page(
+            @Parameter(description = "状态筛选，逗号分隔，如 PENDING_PAY,PAID") @RequestParam(required = false) String status,
+            @Parameter(description = "页码，从 1 开始") @RequestParam(defaultValue = "1") long pageNum,
+            @Parameter(description = "每页条数，1~100") @RequestParam(defaultValue = "10") long pageSize) {
+        return Result.ok(registrationQueryService.page(status, pageNum, pageSize));
     }
 
     @Operation(summary = "挂号单详情", description = "按单号查询，只能查自己的单")
