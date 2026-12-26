@@ -1,0 +1,108 @@
+# 生产/演示部署 Compose（12/26）
+# 用法：
+#   1) cp .env.example .env 并修改密码/JWT_SECRET
+#   2) docker compose -f docker-compose.prod.yml --env-file .env up -d mysql redis rocketmq-namesrv rocketmq-broker
+#   3) 等待 mysql healthy / broker 就绪后：
+#      docker compose -f docker-compose.prod.yml --env-file .env up -d --build app nginx
+# 只暴露 Nginx 80（HTTP_PORT 可改）；数据库/Redis/MQ 均只在 Compose 内部网络。
+name: hospital-registration-prod
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: hospital-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: hospital
+      TZ: Asia/Shanghai
+    command: ["--default-time-zone=+08:00", "--innodb-buffer-pool-size=64M"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - ./db/seed_catalog.sql:/docker-entrypoint-initdb.d/03-seed_catalog.sql:ro
+      - ./db/seed_demo.sql:/docker-entrypoint-initdb.d/04-seed-demo.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: hospital-redis-prod
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  rocketmq-namesrv:
+    image: apache/rocketmq:5.3.1
+    container_name: hospital-rmq-namesrv-prod
+    environment:
+      JAVA_OPT_EXT: "-Xms128m -Xmx128m -Xmn64m"
+    command: sh mqnamesrv
+    restart: unless-stopped
+
+  rocketmq-broker:
+    image: apache/rocketmq:5.3.1
+    container_name: hospital-rmq-broker-prod
+    depends_on:
+      - rocketmq-namesrv
+    environment:
+      NAMESRV_ADDR: "rocketmq-namesrv:9876"
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m -Xmn128m"
+    volumes:
+      - ./docker/broker-prod.conf:/home/rocketmq/broker-prod.conf:ro
+    command: sh mqbroker -c /home/rocketmq/broker-prod.conf
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    container_name: hospital-app-prod
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rocketmq-broker:
+        condition: service_started
+    environment:
+      DB_URL: "jdbc:mysql://mysql:3306/hospital?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useLocalSessionState=true&cachePrepStmts=true&prepStmtCacheSize=250&prepStmtCacheSqlLimit=2048"
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      MQ_NAMESRV: rocketmq-namesrv:9876
+      JWT_SECRET: ${JWT_SECRET}
+      DB_POOL_MAX: "10"
+      DB_POOL_MIN: "5"
+      TZ: Asia/Shanghai
+    ports:
+      # 仅绑定本机回环，供运维/放号预热使用；公网只走 Nginx
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: hospital-nginx
+    depends_on:
+      - app
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./frontend/dist:/usr/share/nginx/html:ro
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  redis-data:

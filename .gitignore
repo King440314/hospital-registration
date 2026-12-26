@@ -53,3 +53,10 @@ build/
 jmeter.log
 jmeter/result/
 jmeter/logs/
+
+# 部署本地产物 / 密钥
+.env
+deploy/app.jar
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
