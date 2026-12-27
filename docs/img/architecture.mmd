@@ -1,0 +1,40 @@
+flowchart TB
+    subgraph C["客户端 / 接入层"]
+        direction LR
+        B["浏览器<br/>Vue3 + Element Plus<br/>号源列表 / 抢号 / 我的预约"] --> N["Nginx :80/443<br/>静态资源 + /api 反向代理"]
+    end
+
+    subgraph A["应用层 · Spring Boot 单体多模块（app:8080）"]
+        direction TB
+        SEC["AuthInterceptor + JWT<br/>Redis 黑名单"]
+        SEN["SentinelGuard<br/>接口/热点限流 + RT 熔断<br/>基础设施异常 → HTTP 429 / 42900"]
+        PREP["PrepareService<br/>实名 / 黑名单 / 限购 / 重复挂号<br/>一次性凭证 token"]
+        ORD["OrderService<br/>Redis Lua 原子预扣<br/>本地事务 + 唯一索引幂等"]
+        PAY["PaymentService<br/>状态机 PENDING_PAY → PAID<br/>分配 queueNo"]
+        EXP["OrderExpireConsumer / OrderTimeoutScanner<br/>延迟消息消费 + 定时扫表兜底"]
+        CAN["Cancel / OrderExpireHandler<br/>DB 先提交，Redis 回补尽力而为"]
+        WL["WaitlistService<br/>候补 ZSet + 捡漏通知"]
+        REC["ReconcileJob<br/>Redis ↔ DB 对账 / 两轮确认修复"]
+
+        SEC --> SEN --> PREP --> ORD --> PAY
+        ORD -. "超时：延迟消息 / 扫表" .-> EXP
+        EXP --> CAN
+        CAN --> WL
+    end
+
+    subgraph D["数据与消息层（由应用通过 MyBatis-Plus / RedisTemplate / RocketMQ 客户端访问）"]
+        direction LR
+        DB[("MySQL 8.0<br/>doctor_schedule / registration<br/>sys_user / waitlist / reconcile_record<br/>uk_user_schedule(user_id, schedule_id, active_flag)")]
+        RD[("Redis 7（AOF everysec）<br/>stock:schedule / user:hold<br/>ticket / limit / queue / waitlist ZSet")]
+        MQ[("RocketMQ 5.3.1<br/>hospital-order-expire<br/>延迟消息 30min")]
+    end
+
+    subgraph O["可观测与部署"]
+        direction LR
+        ACT["Actuator + Micrometer"] --> PROM["Prometheus"] --> GRAF["Grafana 4 面板<br/>QPS / RT / 库存 / 错误率"]
+        DC["Docker Compose + Nginx<br/>app → MySQL / Redis / RocketMQ"]
+    end
+
+    N -->|"/api/v1/**"| SEC
+    ORD -. "发送延迟消息" .-> MQ
+    MQ -. "消费" .-> EXP
