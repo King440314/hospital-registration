@@ -4,7 +4,8 @@
 -- 用法：
 --   mysql -u root -p hospital < db/schema.sql
 -- 说明：
---   1) 6 张核心表，其余（waitlist / blacklist / idempotent_record）按需追加
+--   1) 共 10 张表：sys_user、patient_profile、department、doctor、doctor_schedule、
+--      registration、blacklist、waitlist、no_show_record、reconcile_record
 --   2) 不建外键，一致性由应用层 + 唯一索引 + 对账保证
 -- ============================================================
 
