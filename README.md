@@ -9,8 +9,8 @@
 |---|---|
 | 语言 / 框架 | JDK 17 / Spring Boot 3.2.12 |
 | 数据库 | MySQL 8.0（InnoDB / utf8mb4） |
-| 缓存 | Redis 7（Lua 原子预扣，后续实现） |
-| 消息 | RocketMQ 5.3.1（延迟消息，后续实现） |
+| 缓存 | Redis 7（Lua 原子预扣、库存预热/回补、候补 ZSet、就诊序号） |
+| 消息 | RocketMQ 5.3.1（30min 延迟消息超时取消 + 扫表兜底） |
 | ORM | MyBatis-Plus 3.5.7 |
 | 鉴权 | JWT（jjwt 0.12.6）+ 拦截器 + Redis 黑名单 |
 | 监控 | Micrometer + Prometheus + Grafana（`/actuator/prometheus`） |
@@ -27,8 +27,8 @@
 hospital-parent
 ├── hospital-common    统一响应、异常处理、TraceId、JWT、脱敏、枚举
 ├── hospital-domain    领域模型与状态机（零框架依赖）
-├── hospital-api       患者端接口：认证 / 用户 / 科室 / 医生 / 号源
-├── hospital-admin     管理端接口（后续实现）
+├── hospital-api       患者端接口：认证 / 用户 / 科室 / 医生 / 号源 / 抢号 / 候补
+├── hospital-admin     管理端接口（放号预热 / 爽约登记 / 库存对账）
 └── hospital-launch    启动模块、数据源、MyBatis-Plus、OpenAPI 配置
 ```
 
@@ -42,6 +42,10 @@ hospital-parent
 | 医生 | 科室下医生、医生排班（日期区间 ≤14 天） |
 | 号源 | 分页查询（科室/医生/日期/号别/仅看有号）、详情 |
 | 挂号 | prepare 凭证、下单、模拟支付、取消/退号、我的挂号单分页查询（`GET /api/v1/registrations`） |
+| 候补 / 捡漏 | Redis ZSet 候补队列；退号、取消、超时取消回补库存后推送捡漏通知（5 分钟窗口，轮询 `GET /waitlist/notifications`） |
+| 管理端 | 放号预热（`DRAFT → OPEN`）、标记爽约（`NO_SHOW` + 黑名单自动判定 + 信用分）、库存对账与修复（`/admin/**`，仅管理员） |
+| 稳定性 | Sentinel 接口级/热点参数限流、慢调用熔断；Redis / DB 等基础设施异常统一 42900 降级，抢号链路 fail-closed |
+| 可观测 / 对账 | Micrometer + Prometheus + Grafana 面板与告警规则；对账 Job 两轮确认后自动修复 Redis 并写 `reconcile_record` |
 | 压测 | JMeter 全链路脚本：登录 → 查号 → prepare → 抢号 → 支付，1000 用户参数化，JSON 提取 + 业务断言 |
 | 前端 | Vue3 3 页面：号源列表、抢号（轮询余量/支付/取消）、我的预约（支付/取消/退号） |
 | 部署 | `docker-compose.prod.yml` 6 服务 + Nginx 反向代理，支持环境变量注入，详见 [部署与前端说明](docs/10-部署与前端.md) |
@@ -67,7 +71,7 @@ hospital-parent
 | GET | `/api/v1/registrations` | 是 | 我的挂号单分页 |
 | GET | `/api/v1/ping` | 否 | 连通性探针 |
 
-完整定义启动后访问：
+完整 24 个接口（含号源余量、候补/捡漏、管理端）见 [接口文档](docs/plan/医院挂号平台-接口文档.md)；运行时定义启动后访问：
 
 - OpenAPI JSON：<http://localhost:8080/v3/api-docs>
 - Swagger UI：<http://localhost:8080/swagger-ui.html>
@@ -80,7 +84,7 @@ hospital-parent
 - 核心设计：Redis Lua 原子预扣防超卖、MySQL 唯一索引兜底、RocketMQ 延迟消息 + 扫表兜底超时取消、对账 Job 修复库存、Sentinel 限流/熔断与 42900 降级；
 - 详细架构、核心链路、设计决策与 3 分钟演示脚本见 [架构与演示说明](docs/11-架构与演示说明.md)，架构图源文件 `docs/img/architecture.mmd`。
 
-### Gate 2 验收状态（12/27）
+### Gate 2 验收状态（截至 12/28）
 
 | 验收项 | 状态 | 说明 |
 |---|---|---|
@@ -98,13 +102,15 @@ hospital-parent
 - Docker Desktop（Redis / RocketMQ）
 - MySQL 8 本机实例（默认 3306）
 
+> 本机默认 `java` 可能是 24，编译/运行前需把 `JAVA_HOME` 指向 JDK 17（本机路径 `C:\Users\huang\.jdks\openjdk-17.0.2`）。
+
 ### 2. 启动中间件
 
 ```bash
 docker compose up -d redis rocketmq-namesrv rocketmq-broker
 ```
 
-RocketMQ 目前只部署、尚未接入业务，12/09 做延迟消息时使用。
+RocketMQ 已接入 30min 延迟消息做超时取消；`OrderTimeoutScanner` 扫表兜底，broker 不可用时下单不受影响。
 
 ### 3. 初始化数据库
 
@@ -131,7 +137,11 @@ mvn -pl hospital-launch -am spring-boot:run
 ```bash
 curl http://localhost:8080/api/v1/ping
 curl http://localhost:8080/api/v1/departments
+curl http://localhost:8080/v3/api-docs
 ```
+
+- OpenAPI JSON 返回全部接口定义；Swagger UI：<http://localhost:8080/swagger-ui.html>；
+- 数据库初始化按 `schema.sql → seed.sql → seed_catalog.sql` 顺序执行；演示/压测环境另有 `seed_demo.sql`、`seed_jmeter_users.sql` 可按需使用。
 
 ### 6. 监控（Prometheus + Grafana）
 
