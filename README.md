@@ -154,17 +154,21 @@ curl http://localhost:8080/actuator/prometheus
 - Grafana：<http://localhost:3000>（admin/admin），Dashboard「医院挂号平台-核心指标」自动加载（QPS / RT / 库存 / 错误率）
 - 指标口径与 PromQL 见 [可观测性文档](docs/05-可观测性.md)，截图见 `docs/img/grafana-dashboard.png`
 
-### 7. 单元测试
+### 7. 单元测试与质量门禁
 
 ```bash
-mvn test
+mvn test              # 单元测试：JUnit 5 + Mockito，不需要 Docker
+mvn verify            # 单元测试 + Testcontainers 集成测试（MySQL 8 + Redis 7）+ 阿里 P3C
+mvn -DskipITs verify  # 没起 Docker 时：单元测试 + P3C 静态检查
 # 单个模块 / 单个测试类
 mvn -pl hospital-api -Dtest=OrderServiceTest test
 ```
 
 - 单测使用 JUnit 5 + Mockito，不依赖 MySQL / Redis / RocketMQ / Docker；
+- 集成测试 `RegistrationFlowIT` 用 Testcontainers 2.0.5 启动隔离的 MySQL 8.0 + Redis 7，覆盖放号预热 → prepare → 下单（含幂等重放）→ 支付 → 退号回补；测试中关闭 RocketMQ / Sentinel / 对账 Job。需要 Docker Desktop，详见 [集成测试与静态检查](docs/12-集成测试与静态检查.md)；
+- 静态检查：`maven-pmd-plugin 3.21.0` + 阿里 P3C 2.1.1，规则集 `config/pmd/p3c-ruleset.xml`，首轮基线 35 条已清零；`mvn verify` 在 `verify` 阶段执行 `pmd:check`（默认不扫描测试代码）；
 - JaCoCo 报告位于各模块 `target/site/jacoco/index.html`（`jacoco.csv` 可用于统计）；
-- 当前共 85 个测试：核心链路服务类（Prepare / Order / Payment / Cancel / OrderExpireHandler / RegistrationStateService / RegistrationLimitService / RegistrationQueryService）以及 SentinelGuard 降级、支付 Redis 故障降级、我的预约分页等测试；核心 7 服务行覆盖率 98.6%、分支 90.1%；hospital-domain 行覆盖率 98.1%。
+- 当前共 85 个单元测试 + 1 个集成测试：核心链路服务类（Prepare / Order / Payment / Cancel / OrderExpireHandler / RegistrationStateService / RegistrationLimitService / RegistrationQueryService）以及 SentinelGuard 降级、支付 Redis 故障降级、我的预约分页等测试；核心 7 服务行覆盖率 98.6%、分支 90.1%；hospital-domain 行覆盖率 98.1%。
 
 ### 8. 压测（JMeter）
 
@@ -218,9 +222,10 @@ docker compose -f docker-compose.prod.yml --env-file .env up -d --build app ngin
 ├── hospital-common/    公共基础
 ├── hospital-domain/    领域模型
 ├── hospital-api/       患者端接口
-├── hospital-admin/     管理端接口（待实现）
-├── hospital-launch/    启动与配置
+├── hospital-admin/     管理端接口（放号 / 爽约 / 对账）
+├── hospital-launch/    启动与配置（含 Testcontainers 集成测试）
 ├── frontend/           Vue3 + Element Plus 前端（号源列表 / 抢号 / 我的预约）
+├── config/             P3C 规则集等静态检查配置
 ├── deploy/             app 的 Dockerfile 与构建产物目录（app.jar 不入库）
 ├── jmeter/             JMeter 压测脚本、1000 用户参数化数据
 ├── docker/             Nginx / RocketMQ / Prometheus / Grafana 配置
@@ -240,6 +245,7 @@ docker compose -f docker-compose.prod.yml --env-file .env up -d --build app ngin
 - [故障演练报告](docs/09-故障演练报告.md)
 - [部署与前端说明](docs/10-部署与前端.md)
 - [架构与演示说明](docs/11-架构与演示说明.md)
+- [集成测试与静态检查](docs/12-集成测试与静态检查.md)
 - [接口文档](docs/plan/医院挂号平台-接口文档.md)
 - [每日任务规划](docs/plan/医院挂号平台-每日任务规划.md)
 
