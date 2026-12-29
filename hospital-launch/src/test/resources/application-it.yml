@@ -1,0 +1,17 @@
+spring:
+  main:
+    banner-mode: "off"
+
+hospital:
+  mq:
+    enabled: false
+    scan-interval-ms: 3600000
+    scan-initial-delay-ms: 3600000
+  reconcile:
+    enabled: false
+    interval-ms: 3600000
+    initial-delay-ms: 3600000
+  sentinel:
+    enabled: false
+  metrics:
+    stock-refresh-ms: 3600000
