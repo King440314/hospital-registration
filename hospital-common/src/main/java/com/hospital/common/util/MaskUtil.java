@@ -5,12 +5,15 @@ package com.hospital.common.util;
  */
 public final class MaskUtil {
 
+    private static final int PHONE_MIN_LENGTH = 7;
+    private static final int ID_CARD_LENGTH = 18;
+
     private MaskUtil() {
     }
 
     /** 13800138000 -> 138****8000 */
     public static String phone(String phone) {
-        if (phone == null || phone.length() < 7) {
+        if (phone == null || phone.length() < PHONE_MIN_LENGTH) {
             return phone;
         }
         return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
@@ -26,7 +29,7 @@ public final class MaskUtil {
 
     /** 110101199001011234 -> 110101********1234 */
     public static String idCard(String idCard) {
-        if (idCard == null || idCard.length() != 18) {
+        if (idCard == null || idCard.length() != ID_CARD_LENGTH) {
             return idCard;
         }
         return idCard.substring(0, 6) + "********" + idCard.substring(14);

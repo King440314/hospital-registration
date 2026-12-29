@@ -53,6 +53,7 @@ public class OrderService {
     private static final String STATUS_PENDING_PAY = "PENDING_PAY";
     private static final String STATUS_OPEN = "OPEN";
     private static final int ACTIVE_FLAG = 1;
+    private static final String TICKET_SEPARATOR = ":";
     private static final DateTimeFormatter ORDER_DATE = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     private final RegistrationMapper registrationMapper;
@@ -92,6 +93,8 @@ public class OrderService {
         this.payTimeoutSeconds = payTimeoutMinutes * 60L;
     }
 
+    /** 下单主流程：核心步骤按接口文档顺序线性展开，便于对照与排障；分支由单测覆盖。 */
+    @SuppressWarnings("PMD.MethodTooLongRule")
     public CreateOrderResponse create(CreateOrderRequest request) {
         Long userId = UserContext.userId();
         if (userId == null) {
@@ -133,15 +136,17 @@ public class OrderService {
                 log.info("预扣未成功但命中幂等，返回原单 orderNo={} outcome={}", replay.getOrderNo(), held);
                 return toResponse(replay);
             }
-            switch (held) {
-                case SOLD_OUT -> throw BizException.of(ErrorCode.NO_STOCK, "号源已约满");
-                case DUPLICATE -> throw BizException.of(ErrorCode.DUPLICATE_REGISTRATION, "你已经占用了该号源");
-                case NOT_PREHEATED -> {
-                    log.warn("号源未预热就被下单 scheduleId={} userId={}", slot.getScheduleId(), userId);
-                    throw BizException.of(ErrorCode.NO_STOCK, "号源尚未放号");
-                }
-                default -> throw BizException.of(ErrorCode.SYSTEM_ERROR, "库存状态异常：" + held);
+            if (held == SlotStockRepository.HoldOutcome.SOLD_OUT) {
+                throw BizException.of(ErrorCode.NO_STOCK, "号源已约满");
             }
+            if (held == SlotStockRepository.HoldOutcome.DUPLICATE) {
+                throw BizException.of(ErrorCode.DUPLICATE_REGISTRATION, "你已经占用了该号源");
+            }
+            if (held == SlotStockRepository.HoldOutcome.NOT_PREHEATED) {
+                log.warn("号源未预热就被下单 scheduleId={} userId={}", slot.getScheduleId(), userId);
+                throw BizException.of(ErrorCode.NO_STOCK, "号源尚未放号");
+            }
+            throw BizException.of(ErrorCode.SYSTEM_ERROR, "库存状态异常：" + held);
         }
 
         // ⑥ 单号在事务外生成：Redis INCR 不再占用数据库连接和排班行锁；
@@ -232,8 +237,9 @@ public class OrderService {
         if (ticket == null) {
             throw BizException.of(ErrorCode.TICKET_INVALID, "凭证无效或已使用，请重新发起抢号");
         }
-        if (!ticket.equals(userId + ":" + scheduleId)) {
-            log.warn("凭证与账号/号源不匹配 token={} expected={}:{} actual={}", token, userId, scheduleId, ticket);
+        String expected = userId + TICKET_SEPARATOR + scheduleId;
+        if (!ticket.equals(expected)) {
+            log.warn("凭证与账号/号源不匹配 token={} expected={} actual={}", token, expected, ticket);
             throw BizException.of(ErrorCode.TICKET_INVALID, "凭证与账号或号源不匹配");
         }
     }

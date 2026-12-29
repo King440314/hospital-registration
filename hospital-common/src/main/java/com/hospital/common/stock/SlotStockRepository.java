@@ -38,10 +38,26 @@ public class SlotStockRepository {
     private static final long FALLBACK_TTL_SECONDS = 86_400L;
 
     /** 扣减结果。NOT_PREHEATED 必须与 SOLD_OUT 分开，否则线上排查方向会错。 */
-    public enum HoldOutcome { OK, SOLD_OUT, DUPLICATE, NOT_PREHEATED }
+    public enum HoldOutcome {
+        /** 扣减成功 */
+        OK,
+        /** 库存不足 */
+        SOLD_OUT,
+        /** 该用户已占位 */
+        DUPLICATE,
+        /** 库存未预热 */
+        NOT_PREHEATED
+    }
 
     /** 回补结果。CAPPED 是异常信号：说明有重复回补或少扣，必须告警。 */
-    public enum ReleaseOutcome { RELEASED, CAPPED, NOT_HELD }
+    public enum ReleaseOutcome {
+        /** 回补成功 */
+        RELEASED,
+        /** 触发封顶保护，未回补 */
+        CAPPED,
+        /** 未找到用户占位，未回补 */
+        NOT_HELD
+    }
 
     private final StringRedisTemplate redis;
     private final DefaultRedisScript<Long> holdScript;

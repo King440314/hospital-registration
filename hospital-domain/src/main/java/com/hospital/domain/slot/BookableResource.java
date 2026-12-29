@@ -11,7 +11,9 @@ public interface BookableResource {
     ResourceType type();
 
     enum ResourceType {
+        /** 医生号源 */
         DOCTOR_SLOT,
+        /** 检查号源 */
         EXAM_SLOT
     }
 }

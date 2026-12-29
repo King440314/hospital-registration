@@ -74,6 +74,7 @@ public class CancelService {
     /**
      * 取消 / 退号。只有本人的单可操作；重复取消幂等返回当前状态。
      */
+    @SuppressWarnings("PMD.MethodTooLongRule")
     public CancelResponse cancel(String orderNo, String rawReason) {
         Long userId = UserContext.userId();
         if (userId == null) {
@@ -93,7 +94,7 @@ public class CancelService {
         String from = reg.getStatus();
 
         // ① 幂等：已取消 / 已退号直接返回当前状态，不再回补
-        if (CANCELLED.equals(from) || REFUNDED.equals(from)) {
+        if (isCancelledOrRefunded(from)) {
             log.info("重复取消，幂等返回 orderNo={} status={}", orderNo, from);
             return idempotentResponse(reg);
         }
@@ -121,8 +122,7 @@ public class CancelService {
         if (!Boolean.TRUE.equals(changed)) {
             // 并发下被别的请求（重复取消 / 支付 / 超时）先处理了
             Registration latest = registrationMapper.selectByOrderNo(orderNo);
-            if (latest != null && (CANCELLED.equals(latest.getStatus())
-                    || REFUNDED.equals(latest.getStatus()))) {
+            if (latest != null && isCancelledOrRefunded(latest.getStatus())) {
                 log.info("并发取消，另一请求已生效，幂等返回 orderNo={} status={}",
                         orderNo, latest.getStatus());
                 return idempotentResponse(latest);
@@ -168,6 +168,10 @@ public class CancelService {
         }
 
         return new CancelResponse(orderNo, to, REFUNDED.equals(to) ? reg.getAmount() : 0, stockRestored);
+    }
+
+    private boolean isCancelledOrRefunded(String status) {
+        return CANCELLED.equals(status) || REFUNDED.equals(status);
     }
 
     /** 不传或空白按 OTHER；非法值 40001。 */

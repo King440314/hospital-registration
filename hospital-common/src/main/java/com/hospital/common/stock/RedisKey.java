@@ -54,7 +54,7 @@ public final class RedisKey {
     }
 
     /** 下单号日序列，String（INCR），用于生成 orderNo；TTL 2 天。 */
-    public static String orderSeq(String yyyyMMdd) {
-        return "order:seq:" + yyyyMMdd;
+    public static String orderSeq(String day) {
+        return "order:seq:" + day;
     }
 }

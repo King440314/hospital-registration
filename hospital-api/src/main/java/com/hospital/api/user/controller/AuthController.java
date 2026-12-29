@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
 
+    private static final String BEARER_PREFIX = "Bearer ";
+
     private final AuthService authService;
 
     public AuthController(AuthService authService) {
@@ -35,8 +37,8 @@ public class AuthController {
     @SecurityRequirement(name = "bearerAuth")
     @PostMapping("/logout")
     public Result<Void> logout(@RequestHeader(value = "Authorization", required = false) String authorization) {
-        if (authorization != null && authorization.startsWith("Bearer ")) {
-            authService.logout(authorization.substring(7));
+        if (authorization != null && authorization.startsWith(BEARER_PREFIX)) {
+            authService.logout(authorization.substring(BEARER_PREFIX.length()));
         }
         return Result.ok();
     }

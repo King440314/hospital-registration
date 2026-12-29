@@ -22,6 +22,7 @@ import java.util.List;
 public class ScheduleService {
 
     private static final int MAX_RANGE_DAYS = 14;
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final DoctorScheduleMapper scheduleMapper;
     private final DoctorMapper doctorMapper;
@@ -58,8 +59,8 @@ public class ScheduleService {
         if (query.getPageNum() < 1) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "pageNum 必须大于 0");
         }
-        if (query.getPageSize() < 1 || query.getPageSize() > 100) {
-            throw BizException.of(ErrorCode.PARAM_INVALID, "pageSize 必须在 1~100 之间");
+        if (query.getPageSize() < 1 || query.getPageSize() > MAX_PAGE_SIZE) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "pageSize 必须在 1~" + MAX_PAGE_SIZE + " 之间");
         }
         if (query.getOnlyAvailable() == null) {
             query.setOnlyAvailable(Boolean.TRUE);

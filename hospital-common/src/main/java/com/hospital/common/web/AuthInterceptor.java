@@ -22,6 +22,8 @@ import java.nio.charset.StandardCharsets;
 public class AuthInterceptor implements HandlerInterceptor {
 
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final String AUTHORIZATION_HEADER = "Authorization";
+    private static final String OPTIONS_METHOD = "OPTIONS";
 
     private final JwtUtil jwtUtil;
     private final TokenBlacklist tokenBlacklist;
@@ -35,10 +37,10 @@ public class AuthInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws IOException {
-        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+        if (OPTIONS_METHOD.equalsIgnoreCase(request.getMethod())) {
             return true;
         }
-        String authorization = request.getHeader("Authorization");
+        String authorization = request.getHeader(AUTHORIZATION_HEADER);
         if (authorization == null || !authorization.startsWith(BEARER_PREFIX)) {
             return unauthorized(response);
         }

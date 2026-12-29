@@ -129,4 +129,22 @@ public class ScheduleVO {
     public void setOpenTime(LocalDateTime openTime) {
         this.openTime = openTime;
     }
+
+    @Override
+    public String toString() {
+        return "ScheduleVO{scheduleId=" + scheduleId
+                + ", doctorId=" + doctorId
+                + ", doctorName='" + doctorName + '\''
+                + ", departmentId=" + departmentId
+                + ", departmentName='" + departmentName + '\''
+                + ", workDate=" + workDate
+                + ", period='" + period + '\''
+                + ", regType='" + regType + '\''
+                + ", price=" + price
+                + ", totalSlots=" + totalSlots
+                + ", availableSlots=" + availableSlots
+                + ", status='" + status + '\''
+                + ", openTime=" + openTime
+                + '}';
+    }
 }

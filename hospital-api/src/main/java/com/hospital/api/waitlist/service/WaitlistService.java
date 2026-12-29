@@ -96,6 +96,7 @@ public class WaitlistService {
     /**
      * 加入候补。只有售罄（Redis 余量 <= 0）的 OPEN 号源可加入；重复加入幂等。
      */
+    @SuppressWarnings("PMD.MethodTooLongRule")
     public WaitlistJoinResponse join(Long scheduleId) {
         Long userId = requireLogin();
         if (scheduleId == null || scheduleId <= 0) {
@@ -204,7 +205,7 @@ public class WaitlistService {
         if (row == null || !userId.equals(row.getUserId())) {
             throw BizException.of(ErrorCode.NOT_FOUND, "候补记录不存在");
         }
-        if (STATUS_CANCELLED.equals(row.getStatus()) || STATUS_FULFILLED.equals(row.getStatus())) {
+        if (isFinished(row.getStatus())) {
             log.info("重复取消候补，幂等返回 waitlistId={} status={}", waitlistId, row.getStatus());
             return;
         }
@@ -213,8 +214,7 @@ public class WaitlistService {
         if (rows == 0) {
             // 并发下已被取消或已抢到号
             Waitlist latest = waitlistMapper.selectById(waitlistId);
-            if (latest != null && (STATUS_CANCELLED.equals(latest.getStatus())
-                    || STATUS_FULFILLED.equals(latest.getStatus()))) {
+            if (latest != null && isFinished(latest.getStatus())) {
                 log.info("并发取消候补，幂等返回 waitlistId={} status={}", waitlistId, latest.getStatus());
                 return;
             }
@@ -347,6 +347,10 @@ public class WaitlistService {
             log.warn("候补记录补全号源信息失败 scheduleId={}", scheduleId);
             return null;
         }
+    }
+
+    private boolean isFinished(String status) {
+        return STATUS_CANCELLED.equals(status) || STATUS_FULFILLED.equals(status);
     }
 
     private Long requireLogin() {

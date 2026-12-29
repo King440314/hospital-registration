@@ -52,6 +52,8 @@ public class ReconcileService {
     private static final String ACTION_FIXED_DB = "FIXED_DB_BY_RECONCILE";
     private static final String ACTION_FIXED_BOTH = "FIXED_DB_AND_REDIS";
     private static final String ACTION_ALERT_ONLY = "ALERT_ONLY";
+    private static final String ALERT_LEVEL_ERROR = "ERROR";
+    private static final String ALERT_LEVEL_WARN = "WARN";
 
     private final AdminReconcileMapper mapper;
     private final SlotStockRepository stockRepository;
@@ -230,7 +232,8 @@ public class ReconcileService {
             kind = Kind.OK;
         }
         Integer diff = redisBefore == null ? null : expected - redisBefore;
-        String level = (kind == Kind.DB_INCONSISTENT || kind == Kind.REDIS_OVER) ? "ERROR" : "WARN";
+        String level = (kind == Kind.DB_INCONSISTENT || kind == Kind.REDIS_OVER)
+                ? ALERT_LEVEL_ERROR : ALERT_LEVEL_WARN;
         String signature = kind.name() + "|" + expected + "|" + stored + "|" + redisBefore + "|" + initExists;
         return new Analysis(kind, expected, stored, redisBefore, initExists, diff, level, signature, row.getId());
     }
@@ -307,7 +310,7 @@ public class ReconcileService {
         String message = String.format(
                 "RECONCILE_ALERT kind=%s scheduleId=%d dbExpected=%d storedDb=%d redisBefore=%s diff=%s round=%d",
                 a.kind, a.scheduleId, a.dbExpected, a.storedDb, a.redisBefore, a.diff, round);
-        if ("ERROR".equals(a.alertLevel)) {
+        if (ALERT_LEVEL_ERROR.equals(a.alertLevel)) {
             log.error(message);
         } else {
             log.warn(message);
@@ -321,7 +324,18 @@ public class ReconcileService {
     }
 
     private enum Kind {
-        OK, DB_INCONSISTENT, REDIS_MISSING, REDIS_OVER, REDIS_SHORT, REDIS_INIT_MISSING
+        /** 一致 */
+        OK,
+        /** DB available_slots 列与公式不一致 */
+        DB_INCONSISTENT,
+        /** Redis 库存 key 缺失 */
+        REDIS_MISSING,
+        /** Redis 余量高于 DB 基准 */
+        REDIS_OVER,
+        /** Redis 余量低于 DB 基准 */
+        REDIS_SHORT,
+        /** Redis 预热标记缺失 */
+        REDIS_INIT_MISSING
     }
 
     private record PendingState(String signature, int count) {

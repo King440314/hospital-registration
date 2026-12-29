@@ -13,11 +13,34 @@ public final class Slot implements BookableResource {
 
     public record SlotId(long value) {}
 
-    public enum Period { AM, PM }
+    public enum Period {
+        /** 上午 */
+        AM,
+        /** 下午 */
+        PM
+    }
 
-    public enum RegType { NORMAL, EXPERT, SPECIAL }
+    public enum RegType {
+        /** 普通号 */
+        NORMAL,
+        /** 专家号 */
+        EXPERT,
+        /** 特需号 */
+        SPECIAL
+    }
 
-    public enum Status { DRAFT, OPEN, FULL, CLOSED, SUSPENDED }
+    public enum Status {
+        /** 待放号 */
+        DRAFT,
+        /** 已放号，可预约 */
+        OPEN,
+        /** 号源已满 */
+        FULL,
+        /** 已截止 */
+        CLOSED,
+        /** 停诊 */
+        SUSPENDED
+    }
 
     private final SlotId id;
     private final Long doctorId;

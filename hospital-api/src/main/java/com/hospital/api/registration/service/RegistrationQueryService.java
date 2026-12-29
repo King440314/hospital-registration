@@ -31,6 +31,7 @@ import java.util.stream.Collectors;
 public class RegistrationQueryService {
 
     private static final Logger log = LoggerFactory.getLogger(RegistrationQueryService.class);
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final RegistrationMapper registrationMapper;
     private final ScheduleService scheduleService;
@@ -66,8 +67,8 @@ public class RegistrationQueryService {
         if (pageNum < 1) {
             throw BizException.of(ErrorCode.PARAM_INVALID, "pageNum 必须大于 0");
         }
-        if (pageSize < 1 || pageSize > 100) {
-            throw BizException.of(ErrorCode.PARAM_INVALID, "pageSize 必须在 1~100 之间");
+        if (pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "pageSize 必须在 1~" + MAX_PAGE_SIZE + " 之间");
         }
 
         LambdaQueryWrapper<Registration> wrapper = new LambdaQueryWrapper<>();

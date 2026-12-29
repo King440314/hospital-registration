@@ -37,6 +37,7 @@ public class NoShowService {
     private static final String STATUS_PAID = "PAID";
     private static final String STATUS_NO_SHOW = "NO_SHOW";
     private static final String BLACKLIST_REASON = "NO_SHOW_3_TIMES";
+    private static final int MAX_REASON_LENGTH = 64;
 
     private final AdminNoShowMapper mapper;
     private final TransactionTemplate transactionTemplate;
@@ -148,8 +149,8 @@ public class NoShowService {
             return null;
         }
         String reason = raw.trim();
-        if (reason.length() > 64) {
-            throw BizException.of(ErrorCode.PARAM_INVALID, "爽约原因不能超过 64 个字符");
+        if (reason.length() > MAX_REASON_LENGTH) {
+            throw BizException.of(ErrorCode.PARAM_INVALID, "爽约原因不能超过 " + MAX_REASON_LENGTH + " 个字符");
         }
         return reason;
     }

@@ -6,8 +6,12 @@ package com.hospital.common.enums;
  * FULFILLED（抢到号）/ CANCELLED（用户取消）为终止态（active_flag=NULL）。
  */
 public enum WaitlistStatus {
+    /** 排队中 */
     WAITING,
+    /** 已通知，处于捡漏窗口内 */
     NOTIFIED,
+    /** 已抢到号 */
     FULFILLED,
+    /** 用户取消候补 */
     CANCELLED
 }

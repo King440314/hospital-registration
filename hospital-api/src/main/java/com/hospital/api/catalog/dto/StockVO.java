@@ -128,4 +128,20 @@ public class StockVO {
     public void setDiff(Integer diff) {
         this.diff = diff;
     }
+
+    @Override
+    public String toString() {
+        return "StockVO{scheduleId=" + scheduleId
+                + ", workDate=" + workDate
+                + ", status='" + status + '\''
+                + ", totalSlots=" + totalSlots
+                + ", availableSlots=" + availableSlots
+                + ", serverTime=" + serverTime
+                + ", cacheHit=" + cacheHit
+                + ", dbAvailable=" + dbAvailable
+                + ", redisAvailable=" + redisAvailable
+                + ", preheated=" + preheated
+                + ", diff=" + diff
+                + '}';
+    }
 }
