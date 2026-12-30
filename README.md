@@ -168,7 +168,7 @@ mvn -pl hospital-api -Dtest=OrderServiceTest test
 - 集成测试 `RegistrationFlowIT` 用 Testcontainers 2.0.5 启动隔离的 MySQL 8.0 + Redis 7，覆盖放号预热 → prepare → 下单（含幂等重放）→ 支付 → 退号回补；测试中关闭 RocketMQ / Sentinel / 对账 Job。需要 Docker Desktop，详见 [集成测试与静态检查](docs/12-集成测试与静态检查.md)；
 - 静态检查：`maven-pmd-plugin 3.21.0` + 阿里 P3C 2.1.1，规则集 `config/pmd/p3c-ruleset.xml`，首轮基线 35 条已清零；`mvn verify` 在 `verify` 阶段执行 `pmd:check`（默认不扫描测试代码）；
 - JaCoCo 报告位于各模块 `target/site/jacoco/index.html`（`jacoco.csv` 可用于统计）；
-- 当前共 85 个单元测试 + 1 个集成测试：核心链路服务类（Prepare / Order / Payment / Cancel / OrderExpireHandler / RegistrationStateService / RegistrationLimitService / RegistrationQueryService）以及 SentinelGuard 降级、支付 Redis 故障降级、我的预约分页等测试；核心 7 服务行覆盖率 98.6%、分支 90.1%；hospital-domain 行覆盖率 98.1%。
+- 当前共 85 个单元测试 + 1 个集成测试：核心链路服务类（Prepare / Order / Payment / Cancel / OrderExpireHandler / RegistrationStateService / RegistrationLimitService / RegistrationQueryService）以及 SentinelGuard 降级、支付 Redis 故障降级、我的预约分页等测试；核心 7 服务行覆盖率 98.6%、分支 90.7%；hospital-domain 行覆盖率 98.3%。
 
 ### 8. 压测（JMeter）
 
@@ -246,6 +246,7 @@ docker compose -f docker-compose.prod.yml --env-file .env up -d --build app ngin
 - [部署与前端说明](docs/10-部署与前端.md)
 - [架构与演示说明](docs/11-架构与演示说明.md)
 - [集成测试与静态检查](docs/12-集成测试与静态检查.md)
+- [简历条目与项目自述](docs/13-简历条目与项目自述.md)
 - [接口文档](docs/plan/医院挂号平台-接口文档.md)
 - [每日任务规划](docs/plan/医院挂号平台-每日任务规划.md)
 
