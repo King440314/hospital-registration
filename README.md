@@ -84,7 +84,7 @@ hospital-parent
 - 核心设计：Redis Lua 原子预扣防超卖、MySQL 唯一索引兜底、RocketMQ 延迟消息 + 扫表兜底超时取消、对账 Job 修复库存、Sentinel 限流/熔断与 42900 降级；
 - 详细架构、核心链路、设计决策与 3 分钟演示脚本见 [架构与演示说明](docs/11-架构与演示说明.md)，架构图源文件 `docs/img/architecture.mmd`。
 
-### Gate 2 验收状态（截至 12/28）
+### Gate 2 验收状态（截至 12/31 / v1.0）
 
 | 验收项 | 状态 | 说明 |
 |---|---|---|
@@ -92,6 +92,14 @@ hospital-parent
 | 架构图 | ✅ 已完成 | `docs/img/architecture.png`，本文上方已嵌入 |
 | 3 分钟演示视频 | ⏳ 暂缓录制 | 演示脚本见 [架构与演示说明](docs/11-架构与演示说明.md) 第 4 节 |
 | 可直接访问的 demo 地址 | ⏳ 待部署/本机穿透 | 生产 Compose 6 服务栈已在本地验证，部署步骤见 [部署与前端说明](docs/10-部署与前端.md) |
+
+## v1.0 发布（2026-12-31）
+
+- 版本 tag：`v1.0`
+- 发布说明：[v1.0 发布说明](docs/14-v1.0发布说明.md)
+- GitHub Release：<https://github.com/King440314/hospital-registration/releases/tag/v1.0>
+- Gate 3：README / 架构图 / 压测报告 / Release 已完成，简历量化条目见 [简历条目与项目自述](docs/13-简历条目与项目自述.md)
+- Gate 2 遗留：demo 地址与 3 分钟演示视频仍为 ⏳，未在发布说明中虚报
 
 ## 快速启动
 
@@ -247,6 +255,7 @@ docker compose -f docker-compose.prod.yml --env-file .env up -d --build app ngin
 - [架构与演示说明](docs/11-架构与演示说明.md)
 - [集成测试与静态检查](docs/12-集成测试与静态检查.md)
 - [简历条目与项目自述](docs/13-简历条目与项目自述.md)
+- [v1.0 发布说明](docs/14-v1.0发布说明.md)
 - [接口文档](docs/plan/医院挂号平台-接口文档.md)
 - [每日任务规划](docs/plan/医院挂号平台-每日任务规划.md)
 
